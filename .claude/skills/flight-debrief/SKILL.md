@@ -28,29 +28,29 @@ narration; point the pilot at the text report when they want the detail.
 
 Lead with the three questions this project exists to answer, in this order.
 Keep it short — a few sentences per section, naming the specific numbers.
+Report what the flight shows; don't assume a particular weakness going in.
 
 **1. How was the flight?** Airtime, height lost, max height above launch,
 distance. One line. `metrics.airtime_s`, `height_lost_pressure_m`,
 `max_alt_above_launch_m`, `track_length_m`.
 
-**2. Where did the height go?** The early-launch question. Use
-`metrics.near_launch_s` (time spent within `near_launch_radius_m` of
-launch), `alt_above_launch_at_3min_m`, and the first few rows of
-`metrics.per_minute` to say whether he left the lift band early and what it
-cost. Compare `airtime_s` against `pure_glide_airtime_s`: the ratio
-(`airtime_vs_pure_glide_ratio`) is how much better than a sledder the flight
-was. A ratio near 1.0 means he essentially glided down.
+**2. Where did the height go?** Use `metrics.near_launch_s` (time spent
+within `near_launch_radius_m` of launch), `alt_above_launch_at_3min_m`, and
+`metrics.per_minute` to trace the altitude profile — where height was gained
+and where it drained away. Compare `airtime_s` against
+`pure_glide_airtime_s`: the ratio (`airtime_vs_pure_glide_ratio`) is how
+much the flight beat a pure glide. A ratio near 1.0 means it was
+essentially a sledder.
 
-**3. Lift found vs lift converted.** This is the coaching core:
+**3. Lift found vs lift converted.** The core of the analysis:
 
 - `segments.lift` — every stretch of rising air. The
-  `net_heading_change_deg` on each is the tell: a large value means he
-  turned in it, a small one means he flew straight through. Count the
-  straight-through ones and name the biggest missed opportunities by their
-  `start_utc` and `gain_m`.
+  `net_heading_change_deg` on each is the tell: a large value means the lift
+  was turned in, a small one means it was flown straight through. Count the
+  straight-through ones and name the largest by `start_utc` and `gain_m`.
 - `segments.turn_summary` — `share_of_turns_gaining` is the headline
   progress metric. Report `n_gained`/`n_lost`, `total_gain_m` against
-  `total_loss_m`. Turns that lost height mean he was turning in sink.
+  `total_loss_m`. Turns that lost height were turns in sinking air.
 - `segments.thermals` and `segments.glide.achieved_glide_ratio` — what
   actually got cored, and the real glide performance through real air.
 - `metrics.mean_vario_straight_ms` vs `mean_vario_turning_ms` — if turning

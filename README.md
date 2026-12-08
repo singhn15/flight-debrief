@@ -4,10 +4,10 @@ Paragliding flight-log analysis for IGC files from the Gaggle app. Answers
 four questions about a flight: how long and how high, where the height went,
 how much lift was found, and how much of that lift became climb.
 
-Built for a low-B wing (Ozone Geo 6) in Nepal, where the pilot can thermal
-but tends to run out of height within a few minutes of launch. The analysis
-is for self-coaching, not competition scoring — nothing here is
-IGC-validated or signed.
+A tool for self-review and tracking progress across flights — not
+competition scoring. Nothing here is IGC-validated or signed. Defaults are
+tuned for a low-B wing (Ozone Geo 6) in Himalayan conditions, and every
+threshold is configurable.
 
 ## Usage
 
