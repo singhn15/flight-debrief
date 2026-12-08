@@ -1,0 +1,264 @@
+{
+  "date": "2026-11-11",
+  "extension_codes": [
+    "FXA",
+    "GSP",
+    "HDT"
+  ],
+  "glider": "Ozone/Geo 6",
+  "has_barometer": true,
+  "metrics": {
+    "airtime_s": 702.0,
+    "airtime_vs_pure_glide_ratio": 1.0349,
+    "alt_above_launch_at_3min_m": -216.0,
+    "avg_sink_ms": 1.1595,
+    "avg_speed_kmh": 33.7062,
+    "baseline_sink_ms": -1.2,
+    "height_lost_gnss_m": 854.0,
+    "height_lost_pressure_m": 814.0,
+    "landing_alt_m": 750.0,
+    "landing_time_local": "12:24:04",
+    "landing_time_utc": "06:39:04",
+    "launch_alt_m": 1564.0,
+    "launch_time_local": "12:12:22",
+    "launch_time_utc": "06:27:22",
+    "max_alt_above_launch_m": 0.0,
+    "max_alt_m": 1564.0,
+    "max_climb_ms": 0.1143,
+    "max_dist_from_launch_m": 3793.8198,
+    "max_sink_ms": -2.3429,
+    "max_speed_kmh": 43.7425,
+    "mean_vario_straight_ms": -1.1319,
+    "mean_vario_turning_ms": -1.2507,
+    "min_alt_m": 750.0,
+    "near_launch_first_utc": "06:27:22",
+    "near_launch_last_utc": "06:28:34",
+    "near_launch_radius_m": 600.0,
+    "near_launch_s": 72.0,
+    "pct_straight": 79.3447,
+    "pct_time_climbing": 0.0,
+    "pct_time_level": 4.8433,
+    "pct_time_sink_worse_1_0": 68.5185,
+    "pct_time_sink_worse_1_5": 19.3732,
+    "pct_turning": 20.6553,
+    "per_minute": [
+      {
+        "alt_change_m": -64.0,
+        "alt_m": 1564.0,
+        "avg_speed_kmh": 30.9363,
+        "avg_vario_ms": -1.0847,
+        "dist_from_launch_m": 0.0,
+        "mean_heading_deg": 160.0562,
+        "minute": 0,
+        "time_utc": "06:27:22"
+      },
+      {
+        "alt_change_m": -96.0,
+        "alt_m": 1498.0,
+        "avg_speed_kmh": 34.6398,
+        "avg_vario_ms": -1.6271,
+        "dist_from_launch_m": 490.2394,
+        "mean_heading_deg": 155.64,
+        "minute": 1,
+        "time_utc": "06:28:22"
+      },
+      {
+        "alt_change_m": -52.0,
+        "alt_m": 1400.0,
+        "avg_speed_kmh": 36.3376,
+        "avg_vario_ms": -0.8814,
+        "dist_from_launch_m": 1059.1505,
+        "mean_heading_deg": 157.8011,
+        "minute": 2,
+        "time_utc": "06:29:22"
+      },
+      {
+        "alt_change_m": -60.0,
+        "alt_m": 1348.0,
+        "avg_speed_kmh": 32.7417,
+        "avg_vario_ms": -1.0169,
+        "dist_from_launch_m": 1651.0269,
+        "mean_heading_deg": 144.541,
+        "minute": 3,
+        "time_utc": "06:30:22"
+      },
+      {
+        "alt_change_m": -66.0,
+        "alt_m": 1286.0,
+        "avg_speed_kmh": 30.9206,
+        "avg_vario_ms": -1.1186,
+        "dist_from_launch_m": 2179.0516,
+        "mean_heading_deg": 144.1202,
+        "minute": 4,
+        "time_utc": "06:31:22"
+      },
+      {
+        "alt_change_m": -70.0,
+        "alt_m": 1218.0,
+        "avg_speed_kmh": 31.3932,
+        "avg_vario_ms": -1.1864,
+        "dist_from_launch_m": 2672.4188,
+        "mean_heading_deg": 130.2186,
+        "minute": 5,
+        "time_utc": "06:32:22"
+      },
+      {
+        "alt_change_m": -57.0,
+        "alt_m": 1148.0,
+        "avg_speed_kmh": 35.3793,
+        "avg_vario_ms": -0.9661,
+        "dist_from_launch_m": 3088.0443,
+        "mean_heading_deg": 254.6491,
+        "minute": 6,
+        "time_utc": "06:33:22"
+      },
+      {
+        "alt_change_m": -54.0,
+        "alt_m": 1091.0,
+        "avg_speed_kmh": 36.1585,
+        "avg_vario_ms": -0.9153,
+        "dist_from_launch_m": 2973.2142,
+        "mean_heading_deg": 265.755,
+        "minute": 7,
+        "time_utc": "06:34:22"
+      },
+      {
+        "alt_change_m": -59.0,
+        "alt_m": 1037.0,
+        "avg_speed_kmh": 33.8985,
+        "avg_vario_ms": -1.0,
+        "dist_from_launch_m": 2852.6235,
+        "mean_heading_deg": 223.5663,
+        "minute": 8,
+        "time_utc": "06:35:22"
+      },
+      {
+        "alt_change_m": -73.0,
+        "alt_m": 976.0,
+        "avg_speed_kmh": 33.9189,
+        "avg_vario_ms": -1.2373,
+        "dist_from_launch_m": 2996.3845,
+        "mean_heading_deg": 201.9741,
+        "minute": 9,
+        "time_utc": "06:36:22"
+      },
+      {
+        "alt_change_m": -86.0,
+        "alt_m": 901.0,
+        "avg_speed_kmh": 35.5615,
+        "avg_vario_ms": -1.4576,
+        "dist_from_launch_m": 3469.9222,
+        "mean_heading_deg": 223.5279,
+        "minute": 10,
+        "time_utc": "06:37:22"
+      },
+      {
+        "alt_change_m": -63.0,
+        "alt_m": 813.0,
+        "avg_speed_kmh": 31.2308,
+        "avg_vario_ms": -1.5,
+        "dist_from_launch_m": 3734.9021,
+        "mean_heading_deg": 47.8539,
+        "minute": 11,
+        "time_utc": "06:38:22"
+      }
+    ],
+    "pure_glide_airtime_s": 678.3333,
+    "speed_median_kmh": 33.8722,
+    "speed_p10_kmh": 26.9287,
+    "speed_p90_kmh": 40.5521,
+    "straight_line_m": 3582.4939,
+    "total_climb_m": 0.8571,
+    "total_descent_m": 811.1071,
+    "track_length_m": 6559.7674,
+    "track_shape": {
+      "axis_bearing_deg": 177.5874,
+      "spread_across_m": 995.5917,
+      "spread_along_m": 2089.9528
+    }
+  },
+  "n_fixes_airborne": 699,
+  "n_fixes_total": 803,
+  "n_lines_skipped": 0,
+  "recorder": "Gaggle Flight Recorder",
+  "segments": {
+    "best_thermal": null,
+    "climb_time_s": 0.0,
+    "glide": {
+      "achieved_glide_ratio": 7.7878,
+      "glide_distance_m": 6285.8672,
+      "glide_height_lost_m": 807.1429,
+      "glide_time_s": 671.0
+    },
+    "lift": [],
+    "thermals": [],
+    "turn_summary": {
+      "mean_rate_gained_deg_s": null,
+      "mean_rate_lost_deg_s": 15.4017,
+      "n_big_circles": 1,
+      "n_gained": 0,
+      "n_lost": 3,
+      "n_turns": 3,
+      "share_of_turns_gaining": 0.0,
+      "total_gain_m": 0.0,
+      "total_loss_m": -48.0
+    },
+    "turns": [
+      {
+        "alt_change_m": -18.0,
+        "avg_vario_ms": -1.2857,
+        "degrees_turned": 166.4682,
+        "direction": "right",
+        "duration_s": 14.0,
+        "end_idx": 366,
+        "mean_turn_rate_deg_s": 11.8906,
+        "start_idx": 352,
+        "start_utc": "06:33:18"
+      },
+      {
+        "alt_change_m": -20.0,
+        "avg_vario_ms": -1.1111,
+        "degrees_turned": 316.8128,
+        "direction": "right",
+        "duration_s": 18.0,
+        "end_idx": 518,
+        "mean_turn_rate_deg_s": 17.6007,
+        "start_idx": 500,
+        "start_utc": "06:35:46"
+      },
+      {
+        "alt_change_m": -10.0,
+        "avg_vario_ms": -1.1111,
+        "degrees_turned": 150.4244,
+        "direction": "right",
+        "duration_s": 9.0,
+        "end_idx": 533,
+        "mean_turn_rate_deg_s": 16.7138,
+        "start_idx": 524,
+        "start_utc": "06:36:10"
+      }
+    ]
+  },
+  "source_file": "nishant.20261111-121235.igc",
+  "trim_fell_back": false,
+  "warnings": [
+    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
+  ],
+  "wind": {
+    "circle_drift_max_kmh": 17.4355,
+    "circle_drift_min_kmh": 17.4355,
+    "circle_drifts": [
+      {
+        "drift_kmh": 17.4355,
+        "drift_toward_deg": 357.7076,
+        "duration_s": 18.0,
+        "start_utc": "06:35:46"
+      }
+    ],
+    "confidence": "low",
+    "fitted_airspeed_kmh": 34.6022,
+    "from_deg": 119.7449,
+    "rms_ms": 1.0961,
+    "speed_kmh": 2.9024
+  }
+}

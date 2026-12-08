@@ -1,0 +1,74 @@
+"""Tunable thresholds for flight analysis.
+
+Every default here traces to a specific line in one of the two prototype
+scripts that this package replaces (docs/igc_analyze.py, docs/igc_detail.py,
+docs/igc_analyze_1.py, docs/missed_thermals.py) -- see the project plan for
+the full reconciliation table. Keeping them in one dataclass instead of
+scattered magic numbers is what lets a future change be reviewed against its
+origin instead of silently drifting.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields
+from pathlib import Path
+import tomllib
+
+
+@dataclass(frozen=True)
+class Config:
+    # --- launch / landing detection (trim.py) ---
+    launch_speed_threshold_ms: float = 2.0
+    landing_speed_threshold_ms: float = 1.5
+    launch_sustain_window_s: float = 15.0
+    launch_sustain_fraction: float = 0.6
+    launch_sustain_speed_ms: float = 1.0
+    gps_speed_smoothing_window: int = 3
+
+    # --- derived series smoothing (series.py) ---
+    vario_smoothing_window_1: int = 3
+    vario_smoothing_window_2: int = 2
+    turn_rate_window_s: float = 6.0
+    ground_speed_max_percentile: float = 0.98
+
+    # --- turn / lift event detection (segments.py) ---
+    # Unifies the Brief's own flagged 3 deg/s vs 4 deg/s inconsistency into
+    # one value, used both for turn-event detection and the straight-vs-
+    # turning split.
+    turn_rate_threshold_deg_s: float = 4.0
+    turn_min_total_deg: float = 150.0
+    turn_big_circle_deg: float = 300.0
+    lift_segment_vario_threshold_ms: float = 0.3
+    lift_segment_min_duration_s: float = 8.0
+
+    # --- thermal / glide segmentation (segments.py) ---
+    thermal_vario_band_ms: float = 0.25
+    thermal_min_gain_m: float = 15.0
+    thermal_min_duration_s: float = 20.0
+
+    # --- baseline glide sink (metrics.py) ---
+    # Deliberately a DIFFERENT threshold than turn_rate_threshold_deg_s
+    # above: this one is a loose "definitely not turning" gate used only to
+    # pick samples for the empirical baseline-sink median. Kept separate on
+    # purpose -- see the plan's reconciliation table.
+    baseline_straight_turn_rate_deg_s: float = 8.0
+
+    # --- wind estimate (wind.py) ---
+    wind_grid_search_range_ms: float = 8.0
+    wind_grid_search_step_ms: float = 0.1
+    wind_min_circle_deg_for_drift: float = 300.0
+
+    # --- misc ---
+    near_launch_radius_m: float = 600.0
+    per_minute_table: bool = True
+    local_utc_offset_hours: float = 5.75  # Nepal, UTC+5:45
+
+    @classmethod
+    def from_toml(cls, path: str | Path) -> "Config":
+        """Load overrides from a TOML file; fields not present keep their
+        dataclass default."""
+        data = tomllib.loads(Path(path).read_text())
+        valid = {f.name for f in fields(cls)}
+        unknown = set(data) - valid
+        if unknown:
+            raise ValueError(f"Unknown config field(s): {sorted(unknown)}")
+        return cls(**data)

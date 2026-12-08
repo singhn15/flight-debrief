@@ -1,0 +1,24 @@
+[project]
+name = "flightdebrief"
+version = "0.1.0"
+description = "Paragliding IGC flight log analyzer"
+readme = "README.md"
+authors = [
+    { name = "singhn15", email = "nisheezymaximus@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.scripts]
+flightdebrief = "flightdebrief.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
