@@ -9,18 +9,52 @@ competition scoring. Nothing here is IGC-validated or signed. Defaults are
 tuned for a low-B wing (Ozone Geo 6) in Himalayan conditions, and every
 threshold is configurable.
 
-## Usage
+## The web app
 
 ```bash
-uv sync                                                  # install
-uv run flightdebrief analyze raw-igc/<flight>.igc        # text report
-uv run flightdebrief analyze raw-igc/<flight>.igc --json  # machine-readable
-uv run flightdebrief analyze <flight>.igc --config my.toml  # override thresholds
+uv sync --extra web                 # install, including the server
+cd frontend && npm install && npm run build && cd ..
+uv run flightdebrief import raw-igc/
+uv run flightdebrief serve          # http://127.0.0.1:8000
+```
+
+Three views: a sortable logbook, a per-flight page with a barograph and a
+vario-coloured track map, and trends across flights. Hovering the barograph
+moves a marker along the track, and the lift tables highlight on the chart.
+
+For frontend development, run the API and Vite side by side — the dev server
+proxies `/api` through, so both hot-reload:
+
+```bash
+uv run flightdebrief serve          # terminal 1
+cd frontend && npm run dev          # terminal 2, http://localhost:5173
+```
+
+## The CLI
+
+```bash
+uv run flightdebrief analyze raw-igc/<flight>.igc    # text report
+uv run flightdebrief analyze <flight>.igc --json     # machine-readable
+uv run flightdebrief import raw-igc/                 # analyse and store
+uv run flightdebrief list                            # stored flights
+uv run flightdebrief trends                          # metrics over time
 ```
 
 Inside Claude Code, `/flight-debrief <path.igc>` runs the analysis and
-narrates it against the three coaching questions. The skill only reads the
-CLI's JSON — it never computes a number itself.
+narrates it. The skill only reads the CLI's JSON — it never computes a
+number itself.
+
+## Configuration
+
+Everything is environment-driven, so the same code runs locally or deployed:
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `FLIGHTDEBRIEF_DB` | `./flights.db` | SQLite database path |
+| `FLIGHTDEBRIEF_IGC_DIR` | `./raw-igc` | where IGC files are looked up |
+| `FLIGHTDEBRIEF_CONFIG` | — | TOML overriding analysis thresholds |
+| `FLIGHTDEBRIEF_FRONTEND` | `frontend/dist` | built frontend to serve |
+| `FLIGHTDEBRIEF_CORS` | — | extra allowed origins, comma-separated |
 
 ### Overriding thresholds
 
@@ -45,8 +79,30 @@ lift_segment_min_duration_s = 12.0
 | Thermals & glides | thermals cleared of the gain/duration gates, climb vs glide time, achieved glide ratio through real air |
 | Launch area | time spent near launch, height relative to launch at 3 minutes, actual airtime against a pure glide at the measured sink rate |
 | Wind | whole-flight grid-search fit plus a per-circle drift cross-check, reported with a confidence level |
+| Lift opportunities | every encounter with rising air, split into lift that was worked and lift that was flown through, plus the share converted |
 
 Plus a per-minute table bucketed by minutes since takeoff.
+
+### Worked vs missed lift
+
+The one derived figure worth explaining. A vario reads the wing's own sink
+plus whatever the air is doing. Subtract the flight's measured neutral-glide
+sink and what's left estimates the air:
+
+```
+air-relative lift ≈ vario − baseline sink
+```
+
+Where that is positive during straight flight, the lift was passed through.
+Where it is positive while circling *and* height actually increased, it was
+worked. The ratio is the conversion rate.
+
+Two honest limits. It's an estimate of the air, not a measurement: a brief
+brush may have been an unworkable bubble that no amount of turning would
+have saved. And turning itself costs sink, so not every pass-through was a
+mistake. What is worth acting on is repetition — encounters within 300 m of
+each other are grouped, and the same patch hit three times is a real signal
+rather than noise.
 
 ## Design notes
 
@@ -85,29 +141,47 @@ per-circle drift estimates.
 
 ```
 src/flightdebrief/
-  config.py     Config dataclass — every tunable threshold
-  parser.py     H/I/B records -> Fix / FixSeries; dynamic I-record offsets
-  geo.py        haversine, bearing, local projection
-  series.py     speed, vario, heading, turn rate
-  trim.py       launch/landing detection
-  metrics.py    whole-flight summary, baseline sink, per-minute table
-  segments.py   lift segments, turns, thermals, glide ratio
-  wind.py       grid-search fit + circle-drift cross-check
-  analysis.py   the pipeline: file in, one Analysis out
-  report.py     text and JSON rendering
-  cli.py        argparse entry point
+  config.py        Config dataclass — every tunable threshold
+  parser.py        H/I/B records -> Fix / FixSeries; dynamic I-record offsets
+  geo.py           haversine, bearing, local projection
+  series.py        speed, vario, heading, turn rate
+  trim.py          launch/landing detection
+  metrics.py       whole-flight summary, baseline sink, per-minute table
+  segments.py      lift segments, turns, thermals, glide ratio
+  opportunities.py lift worked vs lift flown through
+  wind.py          grid-search fit + circle-drift cross-check
+  analysis.py      the pipeline: file in, one Analysis out
+  report.py        text and JSON rendering
+  store.py         SQLite persistence and trend queries
+  web/api.py       JSON API; serves the built frontend
+  cli.py           argparse entry point
+
+frontend/src/
+  api.ts                     typed client
+  components/Barograph.tsx   height vs time, turns and lift marked
+  components/TrackMap.tsx    track coloured by vario (Leaflet)
+  components/LiftOpportunities.tsx
+  pages/                     FlightList, FlightDetail, Trends
 ```
+
+The layering is deliberate: nothing that computes a number lives above
+`analysis.py`. The CLI, the API and the web app are all renderers over the
+same `Analysis` object, so they cannot disagree.
 
 ## Tests
 
 ```bash
-uv run pytest
+uv run pytest                      # Python: 222 tests
+cd frontend && npm test            # frontend: 29 tests
 ```
 
-Two layers. Unit tests check each stage against synthetic data with known
+Three layers. Unit tests check each stage against synthetic data with known
 answers — a known climb rate, a known number of circles, an injected wind
 the fit has to recover. Golden tests freeze the full output for every real
-flight, so a change to any metric definition shows up as a diff.
+flight, so a change to any metric definition shows up as a diff. Frontend
+tests render each view against captured real API responses, which catches
+the mismatches a type declaration cannot: a field that is actually null, an
+empty list where the UI assumed a row.
 
 `raw-igc/` (flight logs) and `docs/` are gitignored, so the golden suite
 skips on a fresh clone; the unit tests run off committed synthetic fixtures
@@ -135,21 +209,24 @@ local, 1564 m → 750 m).
 
 ## Roadmap
 
-Phase 1 (parsing, detection, single-flight metrics) is done. Still to come:
+Done: parsing and detection, single-flight metrics, worked/missed lift,
+SQLite persistence, the JSON API, and the web app with barograph, track map
+and trends.
 
-- **Missed-lift detection** — find where straight flight passed through
-  rising air relative to the measured baseline, ranked by lift × duration.
-- **Report with charts** — height against time with turns and lift marked, a
-  track map coloured by vario, a vario histogram.
-- **Multi-flight trends** — persist per-flight metrics and chart airtime,
-  height gained, share of turns that gained height, and early height loss
-  across a season. The `--json` output is the ingestion format.
+Still to come:
+
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).
 - **Per-circle wind fit** with a real uncertainty, replacing the
   whole-flight grid search.
 
-Open questions: whether to use a published Geo 6 polar instead of the
-empirical baseline sink, and whether to fetch a terrain elevation model for
+- **Calm-air polar** — a `polar` command that extracts real sink-vs-speed
+  points from a dedicated smooth-air glide test. Ozone publishes no polar
+  for the Geo 6, and thermic flight data can't supply one: a vario cannot
+  separate the wing's sink from the air's motion, and a pilot spends their
+  time in rising air, so the measured average is biased optimistic. Once
+  there are real points, sink scales as √(wing loading) to any weight.
+
+Open questions: whether to fetch a terrain elevation model for
 height above ground rather than height above launch.

@@ -1,0 +1,72 @@
+.muted-note {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  margin: 0;
+  max-width: 70ch;
+}
+
+.conversion {
+  margin-top: 16px;
+}
+
+/* Two segments with a 2px surface gap between them, per the mark specs. */
+.conversion-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--gridline);
+}
+
+.conversion-worked {
+  background: var(--series-1);
+}
+
+.conversion-missed {
+  background: var(--series-2);
+}
+
+.patches {
+  margin-top: 20px;
+  padding: 12px 15px 14px;
+  background: color-mix(in srgb, var(--series-2) 7%, var(--surface-1));
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--series-2);
+  border-radius: var(--radius-sm);
+}
+
+.patches h3 {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.patches p {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  max-width: 68ch;
+}
+
+.patches ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.patches li + li {
+  margin-top: 3px;
+}
+
+.opportunity-tables {
+  margin-top: 22px;
+}
+
+.hover-cell {
+  cursor: default;
+  border-bottom: 1px dotted var(--axis);
+}

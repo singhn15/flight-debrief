@@ -1,0 +1,142 @@
+.app {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px 48px;
+}
+
+/* --- nav --- */
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 0;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-weight: 650;
+  font-size: 1rem;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.nav-links {
+  display: flex;
+  gap: 18px;
+  margin-right: auto;
+  font-size: 0.9rem;
+}
+
+.nav-links a {
+  color: var(--text-secondary);
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.nav-links a:hover {
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.nav-links a[aria-current='page'] {
+  color: var(--text-primary);
+  border-bottom-color: var(--series-1);
+}
+
+.theme-toggle button {
+  padding: 4px 9px;
+  font-size: 0.74rem;
+}
+
+/* --- detail header --- */
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.detail-head h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  letter-spacing: -0.015em;
+}
+
+.detail-head p {
+  margin: 3px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+/* --- flight table --- */
+
+.flight-table .row-clickable {
+  cursor: pointer;
+}
+
+.flight-table .row-clickable:hover td,
+.flight-table .row-clickable:focus-visible td {
+  background: color-mix(in srgb, var(--series-1) 8%, transparent);
+}
+
+.sort-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.sort-btn:hover {
+  color: var(--text-primary);
+}
+
+/* --- trend tones --- */
+
+.tone-good {
+  color: var(--success-text);
+}
+
+.tone-bad {
+  color: var(--critical);
+}
+
+.tone-flat {
+  color: var(--text-muted);
+}
+
+/* --- footer --- */
+
+.footer {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  max-width: 76ch;
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 0 12px 32px;
+  }
+
+  .nav {
+    gap: 14px;
+  }
+
+  .detail-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+}

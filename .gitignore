@@ -16,3 +16,7 @@ raw-igc/
 # Local database
 *.db
 *.db-journal
+
+# Frontend
+node_modules/
+frontend/dist/

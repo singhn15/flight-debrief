@@ -44,10 +44,19 @@ essentially a sledder.
 
 **3. Lift found vs lift converted.** The core of the analysis:
 
-- `segments.lift` — every stretch of rising air. The
-  `net_heading_change_deg` on each is the tell: a large value means the lift
-  was turned in, a small one means it was flown straight through. Count the
-  straight-through ones and name the largest by `start_utc` and `gain_m`.
+- `opportunities.summary` is the direct answer. `conversion_rate` is the
+  share of lift encounters that became climb; `n_worked` against `n_missed`;
+  `height_gained_worked_m` against `height_missed_estimate_m`. Say the
+  estimate is an upper bound — it assumes each encounter would have
+  sustained a climb.
+- `opportunities.missed` is ranked worst-first by lift × duration. Name the
+  top two or three by `start_utc`, `airmass_lift_ms` and `alt_m`.
+- `opportunities.repeat_patches` matters more than any single miss: these
+  are groups of encounters in the same place. One brush may have been an
+  unworkable bubble; the same patch hit three times is a real signal. Lead
+  with these when they exist.
+- `opportunities.worked` — what did get converted. Mention it: a list of
+  misses alone misrepresents the flight.
 - `segments.turn_summary` — `share_of_turns_gaining` is the headline
   progress metric. Report `n_gained`/`n_lost`, `total_gain_m` against
   `total_loss_m`. Turns that lost height were turns in sinking air.
@@ -83,7 +92,23 @@ cannot show:
 - On flights under ~10 minutes, thermal, wind and glide-ratio figures rest
   on very little data. Say so rather than printing confident numbers.
 
-Do not invent coaching advice beyond what the numbers support, and do not
-compare against other flights unless the pilot asks and you actually run
-those files too — multi-flight trends are a later phase, not something to
-estimate from memory.
+Do not invent advice beyond what the numbers support.
+
+## Comparing across flights
+
+Only when asked, and only from real data — never from memory. There is a
+stored history and a trend command:
+
+```
+uv run flightdebrief list            # every stored flight
+uv run flightdebrief trends --json   # metrics over time
+```
+
+`trends` reports a direction only where the change across flights exceeds
+the scatter between them, and otherwise says "no clear trend". Respect that:
+on a handful of flights, most of what looks like progress is the weather.
+Do not read a trend into two endpoints.
+
+The same data is browsable at `uv run flightdebrief serve`, which is worth
+pointing the pilot at when they want the barograph or the track map rather
+than numbers.

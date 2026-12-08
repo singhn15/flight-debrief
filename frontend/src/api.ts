@@ -1,0 +1,335 @@
+/** Types and client for the flightdebrief API.
+ *
+ * Shapes mirror the dataclasses in src/flightdebrief/. Nullable fields are
+ * nullable because the backend turns NaN into null: a metric that could not
+ * be computed (no turns to average, no glide to measure) is absent rather
+ * than zero, and the UI must show that difference.
+ */
+
+export interface FlightSummary {
+  id: number
+  source_file: string
+  flight_date: string | null
+  glider: string | null
+  launch_time_utc: string | null
+  launch_time_local: string | null
+  airtime_s: number | null
+  launch_alt_m: number | null
+  landing_alt_m: number | null
+  max_alt_m: number | null
+  max_alt_above_launch_m: number | null
+  height_lost_m: number | null
+  total_climb_m: number | null
+  track_length_m: number | null
+  straight_line_m: number | null
+  max_dist_from_launch_m: number | null
+  avg_speed_kmh: number | null
+  baseline_sink_ms: number | null
+  achieved_glide_ratio: number | null
+  climb_time_s: number | null
+  glide_time_s: number | null
+  n_thermals: number | null
+  n_turns: number | null
+  n_turns_gained: number | null
+  share_of_turns_gaining: number | null
+  n_lift_segments: number | null
+  n_worked: number | null
+  n_missed: number | null
+  conversion_rate: number | null
+  height_gained_worked_m: number | null
+  height_missed_est_m: number | null
+  alt_above_launch_3min_m: number | null
+  near_launch_s: number | null
+  wind_speed_kmh: number | null
+  wind_from_deg: number | null
+  wind_confidence: string | null
+  has_barometer: number | null
+  n_warnings: number | null
+  imported_at: string
+}
+
+export interface MinuteRow {
+  minute: number
+  time_utc: string
+  alt_m: number
+  alt_change_m: number
+  avg_vario_ms: number
+  avg_speed_kmh: number
+  mean_heading_deg: number
+  dist_from_launch_m: number
+}
+
+export interface FlightMetrics {
+  airtime_s: number
+  launch_time_utc: string
+  landing_time_utc: string
+  launch_time_local: string
+  landing_time_local: string
+  launch_alt_m: number
+  landing_alt_m: number
+  max_alt_m: number
+  min_alt_m: number
+  max_alt_above_launch_m: number
+  height_lost_pressure_m: number
+  height_lost_gnss_m: number
+  total_climb_m: number
+  total_descent_m: number
+  avg_sink_ms: number
+  max_climb_ms: number
+  max_sink_ms: number
+  pct_time_climbing: number
+  pct_time_level: number
+  pct_time_sink_worse_1_0: number
+  pct_time_sink_worse_1_5: number
+  track_length_m: number
+  straight_line_m: number
+  max_dist_from_launch_m: number
+  avg_speed_kmh: number
+  max_speed_kmh: number
+  speed_median_kmh: number
+  speed_p10_kmh: number
+  speed_p90_kmh: number
+  pct_straight: number
+  pct_turning: number
+  mean_vario_straight_ms: number | null
+  mean_vario_turning_ms: number | null
+  baseline_sink_ms: number | null
+  near_launch_radius_m: number
+  near_launch_s: number
+  near_launch_first_utc: string | null
+  near_launch_last_utc: string | null
+  alt_above_launch_at_3min_m: number | null
+  pure_glide_airtime_s: number | null
+  airtime_vs_pure_glide_ratio: number | null
+  track_shape: {
+    axis_bearing_deg: number
+    spread_along_m: number
+    spread_across_m: number
+  }
+  per_minute: MinuteRow[]
+}
+
+export interface LiftSegment {
+  start_utc: string
+  start_idx: number
+  end_idx: number
+  duration_s: number
+  gain_m: number
+  peak_vario_ms: number
+  avg_speed_kmh: number
+  net_heading_change_deg: number
+}
+
+export interface Turn {
+  start_utc: string
+  start_idx: number
+  end_idx: number
+  duration_s: number
+  degrees_turned: number
+  alt_change_m: number
+  avg_vario_ms: number
+  mean_turn_rate_deg_s: number
+  direction: 'left' | 'right'
+}
+
+export interface Thermal {
+  start_utc: string
+  duration_s: number
+  gain_m: number
+  avg_climb_ms: number
+  peak_climb_ms: number
+}
+
+export interface Segments {
+  lift: LiftSegment[]
+  turns: Turn[]
+  turn_summary: {
+    n_turns: number
+    n_big_circles: number
+    n_gained: number
+    n_lost: number
+    total_gain_m: number
+    total_loss_m: number
+    mean_rate_gained_deg_s: number | null
+    mean_rate_lost_deg_s: number | null
+    share_of_turns_gaining: number | null
+  }
+  thermals: Thermal[]
+  glide: {
+    glide_time_s: number
+    glide_distance_m: number
+    glide_height_lost_m: number
+    achieved_glide_ratio: number | null
+  }
+  climb_time_s: number
+  best_thermal: Thermal | null
+}
+
+export interface LiftOpportunity {
+  kind: 'worked' | 'missed'
+  start_utc: string
+  start_idx: number
+  end_idx: number
+  duration_s: number
+  alt_m: number
+  alt_change_m: number
+  avg_vario_ms: number
+  peak_vario_ms: number
+  airmass_lift_ms: number
+  peak_airmass_lift_ms: number
+  degrees_turned: number
+  dist_from_launch_m: number
+  lat: number
+  lon: number
+  score: number
+}
+
+export interface Opportunities {
+  summary: {
+    n_worked: number
+    n_missed: number
+    height_gained_worked_m: number
+    height_missed_estimate_m: number
+    conversion_rate: number | null
+    biggest_missed_score: number
+    n_repeat_patches: number
+  }
+  baseline_sink_ms: number | null
+  worked: LiftOpportunity[]
+  missed: LiftOpportunity[]
+  repeat_patches: LiftOpportunity[][]
+}
+
+export interface WindEstimate {
+  speed_kmh: number
+  from_deg: number
+  fitted_airspeed_kmh: number | null
+  rms_ms: number | null
+  circle_drifts: {
+    start_utc: string
+    duration_s: number
+    drift_kmh: number
+    drift_toward_deg: number
+  }[]
+  circle_drift_min_kmh: number | null
+  circle_drift_max_kmh: number | null
+  confidence: string
+}
+
+export interface Analysis {
+  source_file: string
+  date: string | null
+  glider: string | null
+  recorder: string | null
+  n_fixes_total: number
+  n_fixes_airborne: number
+  n_lines_skipped: number
+  extension_codes: string[]
+  has_barometer: boolean
+  trim_fell_back: boolean
+  warnings: string[]
+  metrics: FlightMetrics
+  segments: Segments
+  opportunities: Opportunities
+  wind: WindEstimate
+}
+
+export interface FlightDetail extends FlightSummary {
+  source_path: string
+  source_available: boolean
+  analysis: Analysis
+}
+
+export interface FlightSeries {
+  flight_id: number
+  n_fixes: number
+  decimation: number
+  launch_t_s: number
+  elapsed_s: number[]
+  alt_m: number[]
+  alt_gnss_m: number[]
+  vario_ms: number[]
+  speed_kmh: number[]
+  turn_rate_deg_s: number[]
+  lat: number[]
+  lon: number[]
+  source_index: number[]
+}
+
+export interface TrendMetric {
+  label: string
+  unit: string
+  better: 'higher' | 'lower'
+}
+
+export interface Trends {
+  metrics: Record<string, TrendMetric>
+  flights: (Record<string, number | string | null> & {
+    id: number
+    source_file: string
+    flight_date: string | null
+    launch_time_local: string | null
+  })[]
+}
+
+export interface ImportResult {
+  imported: { id: number; file: string; created: boolean }[]
+  failed: { file: string; error: string }[]
+}
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+    this.name = 'ApiError'
+  }
+}
+
+/** A human-readable message for anything thrown, never an empty string.
+ *  Views test this for truthiness to decide whether to show an error. */
+export function errorMessage(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message
+  const text = String(err)
+  return text && text !== '[object Object]' ? text : 'Unexpected error'
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, init)
+  if (!response.ok) {
+    let detail = ''
+    try {
+      const body = await response.json()
+      detail = body.detail ?? ''
+    } catch {
+      // Not JSON; fall through to the status text.
+    }
+    // Never leave this empty: callers test the message for truthiness to
+    // decide whether to render an error, so a blank one would show a
+    // perpetual loading state instead of the failure.
+    const message =
+      detail || response.statusText || `Request to ${path} failed (${response.status})`
+    throw new ApiError(response.status, message)
+  }
+  return response.json() as Promise<T>
+}
+
+export const api = {
+  health: () =>
+    request<{ status: string; flights: number; db: string; igc_dir: string }>(
+      '/health',
+    ),
+  flights: () => request<FlightSummary[]>('/flights'),
+  flight: (id: number) => request<FlightDetail>(`/flights/${id}`),
+  series: (id: number, maxPoints = 4000) =>
+    request<FlightSeries>(`/flights/${id}/series?max_points=${maxPoints}`),
+  trends: () => request<Trends>('/trends'),
+  importFlights: (path?: string) =>
+    request<ImportResult>(
+      `/import${path ? `?path=${encodeURIComponent(path)}` : ''}`,
+      { method: 'POST' },
+    ),
+  deleteFlight: (id: number) =>
+    request<{ deleted: number }>(`/flights/${id}`, { method: 'DELETE' }),
+  config: () => request<Record<string, number | boolean>>('/config'),
+}

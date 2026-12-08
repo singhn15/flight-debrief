@@ -1,0 +1,129 @@
+/* Design tokens.
+ *
+ * Colours come from the validated data-viz reference palette. Light values
+ * are defined on bare :root; dark values are redefined twice — once under
+ * prefers-color-scheme for the OS setting, once under [data-theme="dark"]
+ * so the in-app toggle wins in both directions.
+ *
+ * The categorical slots used here (blue, orange, aqua) validated all-pairs
+ * in both modes. Aqua is below 3:1 on the light surface, so anything drawn
+ * in it carries a visible label — never colour alone.
+ */
+:root {
+  color-scheme: light;
+
+  --surface-1: #fcfcfb;
+  --page: #f9f9f7;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --gridline: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --border-strong: rgba(11, 11, 11, 0.18);
+
+  /* Categorical slots */
+  --series-1: #2a78d6; /* blue   — worked lift, primary line */
+  --series-2: #eb6834; /* orange — missed lift */
+  --series-3: #1baf7a; /* aqua   — secondary */
+
+  /* Diverging pair for vario: climb ↔ sink, neutral gray midpoint */
+  --climb: #2a78d6;
+  --sink: #e34948;
+  --neutral: #f0efec;
+
+  /* Status (fixed, never themed) */
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --success-text: #006300;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --gridline: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --climb: #3987e5;
+    --sink: #e66767;
+    --neutral: #383835;
+    --success-text: #0ca30c;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-1: #1a1a19;
+  --page: #0d0d0d;
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+  --gridline: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --climb: #3987e5;
+  --sink: #e66767;
+  --neutral: #383835;
+  --success-text: #0ca30c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--series-1);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
+/* Tabular figures only where columns must align vertically. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}

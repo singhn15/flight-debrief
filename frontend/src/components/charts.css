@@ -1,0 +1,246 @@
+.chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.chart {
+  display: block;
+  overflow: visible;
+  touch-action: none;
+}
+
+/* Recessive chrome */
+.grid {
+  stroke: var(--gridline);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tick-y {
+  text-anchor: end;
+}
+
+.tick-x {
+  text-anchor: middle;
+}
+
+.axis-title {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+}
+
+/* Altitude trace: 2px line, the one series on the barograph */
+.alt-line {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ref-line {
+  stroke: var(--axis);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.ref-label {
+  fill: var(--text-muted);
+  font-size: 10px;
+}
+
+/* Overlay bands. Each is in the legend with its label, never colour alone. */
+.band {
+  pointer-events: all;
+}
+
+.band-turn {
+  fill: var(--axis);
+  opacity: 0.28;
+}
+
+.band-worked {
+  fill: var(--series-1);
+  opacity: 0.3;
+}
+
+.band-missed {
+  fill: var(--series-2);
+  opacity: 0.34;
+}
+
+/* Hover layer */
+.crosshair line {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.cursor-dot {
+  fill: var(--surface-1);
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 8px;
+  pointer-events: none;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  z-index: 5;
+  min-width: 128px;
+}
+
+.chart-tooltip dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+}
+
+.chart-tooltip dl > div {
+  display: contents;
+}
+
+.chart-tooltip dt {
+  color: var(--text-muted);
+}
+
+.chart-tooltip dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-primary);
+}
+
+/* --- vario colour scale strip --- */
+
+.vario-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.vario-scale-bar {
+  flex: 1;
+  height: 9px;
+  border-radius: 2px;
+  max-width: 220px;
+}
+
+/* --- map --- */
+
+.map {
+  width: 100%;
+  height: 420px;
+  border-radius: var(--radius-sm);
+  background: var(--page);
+  border: 1px solid var(--border);
+  z-index: 0;
+}
+
+.map-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+/* Leaflet's own controls don't follow our tokens; nudge the attribution so
+   it stays legible in dark mode. */
+.leaflet-container {
+  font-family: var(--sans);
+  background: var(--page);
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface-1) 85%, transparent) !important;
+  color: var(--text-muted) !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--text-secondary) !important;
+}
+
+/* --- trend sparklines --- */
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 2px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.trend-cell {
+  background: var(--surface-1);
+  padding: 13px 15px 10px;
+}
+
+.trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.trend-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.trend-latest {
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
+
+.trend-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.trend-bar {
+  fill: var(--series-1);
+}
+
+.trend-bar-dim {
+  fill: var(--axis);
+}
+
+.trend-dot {
+  fill: var(--series-1);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
