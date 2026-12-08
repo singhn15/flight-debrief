@@ -1,0 +1,283 @@
+"""JSON API over the analysis core.
+
+A second renderer alongside the CLI's text and JSON output, reading the same
+stored results. No analysis logic lives here: endpoints query the store, or
+re-run the same `analyze()` the CLI calls.
+
+Everything configurable comes from the environment so the same code runs
+locally and deployed:
+
+    FLIGHTDEBRIEF_DB         SQLite path (default ./flights.db)
+    FLIGHTDEBRIEF_IGC_DIR    where to find IGC files (default ./raw-igc)
+    FLIGHTDEBRIEF_CONFIG     optional TOML overriding analysis thresholds
+    FLIGHTDEBRIEF_FRONTEND   built frontend directory to serve
+    FLIGHTDEBRIEF_CORS       comma-separated extra allowed origins
+"""
+from __future__ import annotations
+
+import os
+from contextlib import contextmanager
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .. import store
+from ..analysis import analyze
+from ..config import Config
+from ..parser import parse_igc
+from ..report import to_dict
+from ..series import compute_series
+from ..trim import detect_trim
+
+API_PREFIX = "/api"
+
+# Vite's dev server, so the frontend can run hot-reloading against this API.
+DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
+def load_config() -> Config:
+    path = os.environ.get("FLIGHTDEBRIEF_CONFIG")
+    return Config.from_toml(path) if path else Config()
+
+
+def frontend_dir() -> Path | None:
+    """The built frontend, if there is one.
+
+    Defaults to the sibling `frontend/dist` of the repo root so
+    `flightdebrief serve` works straight after a frontend build, without
+    configuration.
+    """
+    configured = os.environ.get("FLIGHTDEBRIEF_FRONTEND")
+    if configured:
+        path = Path(configured).expanduser()
+        return path if path.is_dir() else None
+    default = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    return default if default.is_dir() else None
+
+
+@contextmanager
+def db():
+    conn = store.connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+app = FastAPI(
+    title="flight-debrief",
+    description="Paragliding IGC flight analysis",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=DEV_ORIGINS
+    + [o for o in os.environ.get("FLIGHTDEBRIEF_CORS", "").split(",") if o],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get(f"{API_PREFIX}/health")
+def health() -> dict:
+    with db() as conn:
+        count = conn.execute("SELECT COUNT(*) AS n FROM flights").fetchone()["n"]
+    return {
+        "status": "ok",
+        "flights": count,
+        "db": str(store.db_path()),
+        "igc_dir": str(store.igc_dir()),
+        "frontend": str(frontend_dir()) if frontend_dir() else None,
+    }
+
+
+@app.get(f"{API_PREFIX}/config")
+def get_config() -> dict:
+    """The thresholds the analysis is running with, so the UI can show what
+    a number actually means."""
+    return asdict(load_config())
+
+
+@app.get(f"{API_PREFIX}/flights")
+def list_flights() -> list[dict]:
+    with db() as conn:
+        return store.list_flights(conn)
+
+
+@app.get(f"{API_PREFIX}/flights/{{flight_id}}")
+def get_flight(flight_id: int) -> dict:
+    with db() as conn:
+        record = store.get_flight(conn, flight_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"no flight with id {flight_id}")
+    record["source_available"] = store.resolve_source(record) is not None
+    return record
+
+
+@app.get(f"{API_PREFIX}/flights/{{flight_id}}/series")
+def get_series(flight_id: int, max_points: int = 4000) -> dict:
+    """Fix-level series for the barograph and the track map.
+
+    Re-parsed from the IGC file rather than stored: it costs well under a
+    second, keeps the database small, and means the charts always reflect
+    the current analysis code rather than whatever was computed at import.
+
+    Long flights are decimated to `max_points` for transport. The vario
+    series is reduced by taking the extreme value in each bucket rather
+    than the mean, so a brief strong climb survives downsampling instead of
+    being averaged into the surrounding glide.
+    """
+    with db() as conn:
+        record = store.get_flight(conn, flight_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"no flight with id {flight_id}")
+
+    source = store.resolve_source(record)
+    if source is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"the IGC file for this flight ({record['source_file']}) is no "
+                "longer where it was imported from. Set FLIGHTDEBRIEF_IGC_DIR "
+                "to the folder holding it, or re-import."
+            ),
+        )
+
+    config = load_config()
+    flight = parse_igc(source)
+    full = compute_series(flight.fixes, config)
+    trim = detect_trim(full, config)
+    fixes = flight.fixes.slice(trim.launch_idx, trim.landing_idx)
+    series = compute_series(fixes, config)
+
+    n = len(fixes)
+    step = max(1, -(-n // max_points))  # ceil division
+    keep = np.arange(0, n, step)
+
+    def pick(values: np.ndarray, decimals: int) -> list:
+        return [round(float(v), decimals) for v in values[keep]]
+
+    elapsed = (fixes.t_s - fixes.t_s[0]).astype(float)
+
+    # Preserve vario extremes through decimation.
+    vario = series.vario_ms
+    if step > 1:
+        buckets = np.array_split(vario, len(keep))
+        reduced = [
+            float(b[np.argmax(np.abs(b))]) if len(b) else 0.0 for b in buckets
+        ]
+        vario_out = [round(v, 2) for v in reduced]
+    else:
+        vario_out = pick(vario, 2)
+
+    return {
+        "flight_id": flight_id,
+        "n_fixes": n,
+        "decimation": step,
+        "launch_t_s": int(fixes.t_s[0]),
+        "elapsed_s": [int(v) for v in elapsed[keep]],
+        "alt_m": pick(fixes.pressure_alt_m, 1),
+        "alt_gnss_m": pick(fixes.gnss_alt_m, 1),
+        "vario_ms": vario_out,
+        "speed_kmh": pick(series.speed_ms * 3.6, 1),
+        "turn_rate_deg_s": pick(series.turn_rate_deg_s, 1),
+        "lat": pick(fixes.lat, 6),
+        "lon": pick(fixes.lon, 6),
+        # Index of each kept sample in the full airborne series, so the UI can
+        # map a segment's start_idx/end_idx onto these arrays.
+        "source_index": [int(i) for i in keep],
+    }
+
+
+@app.get(f"{API_PREFIX}/trends")
+def get_trends() -> dict:
+    with db() as conn:
+        return store.trends(conn)
+
+
+@app.post(f"{API_PREFIX}/import")
+def import_flights(path: str | None = None) -> dict:
+    """Import an IGC file or directory.
+
+    With no path, scans the configured IGC directory. Import is idempotent,
+    so re-scanning is safe.
+    """
+    target = Path(path).expanduser() if path else store.igc_dir()
+    if not target.exists():
+        raise HTTPException(status_code=404, detail=f"{target} does not exist")
+
+    config = load_config()
+    with db() as conn:
+        if target.is_dir():
+            results, failures = store.import_directory(target, conn, config)
+        else:
+            try:
+                results, failures = [store.import_flight(target, conn, config)], []
+            except (OSError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        "imported": [
+            {"id": r.flight_id, "file": r.source_file, "created": r.created}
+            for r in results
+        ],
+        "failed": [{"file": name, "error": error} for name, error in failures],
+    }
+
+
+@app.delete(f"{API_PREFIX}/flights/{{flight_id}}")
+def delete_flight(flight_id: int) -> dict:
+    with db() as conn:
+        deleted = store.delete_flight(conn, flight_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"no flight with id {flight_id}")
+    return {"deleted": flight_id}
+
+
+@app.get(f"{API_PREFIX}/analyze")
+def analyze_path(path: str) -> dict:
+    """Analyse a file without storing it. Useful for a quick look before
+    deciding to import."""
+    target = Path(path).expanduser()
+    if not target.exists():
+        candidate = store.igc_dir() / target.name
+        if not candidate.exists():
+            raise HTTPException(status_code=404, detail=f"{path} not found")
+        target = candidate
+    try:
+        return to_dict(analyze(target, load_config()))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _mount_frontend() -> None:
+    """Serve the built frontend, falling back to index.html so client-side
+    routes survive a page reload."""
+    dist = frontend_dir()
+    if dist is None:
+        return
+
+    assets = dist / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    index = dist / "index.html"
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        candidate = dist / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        if index.is_file():
+            return FileResponse(index)
+        raise HTTPException(status_code=404, detail="frontend not built")
+
+
+_mount_frontend()
