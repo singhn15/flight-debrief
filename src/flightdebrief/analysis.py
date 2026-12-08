@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .config import Config
 from .metrics import FlightMetrics, compute_metrics
+from .opportunities import Opportunities, find_opportunities
 from .parser import (
     Flight,
     FixSeries,
@@ -41,6 +42,7 @@ class Analysis:
 
     metrics: FlightMetrics
     segments: Segments
+    opportunities: Opportunities
     wind: WindEstimate
 
     # Retained for callers that want the raw series (e.g. future charting);
@@ -66,6 +68,9 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
 
     metrics = compute_metrics(airborne, series, config)
     segments = compute_segments(airborne, series, config)
+    opportunities = find_opportunities(
+        airborne, series, config, metrics.baseline_sink_ms
+    )
     wind = estimate_wind(airborne, series, segments.turns, config)
 
     warnings: list[str] = []
@@ -109,6 +114,7 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         warnings=warnings,
         metrics=metrics,
         segments=segments,
+        opportunities=opportunities,
         wind=wind,
         flight=flight,
         airborne_fixes=airborne,

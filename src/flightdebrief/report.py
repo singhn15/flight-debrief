@@ -187,6 +187,37 @@ def render_text(analysis: Analysis) -> str:
         f"  ({g.glide_distance_m / 1000:.2f} km over {g.glide_height_lost_m:.0f} m lost)"
     )
 
+    # --- lift worked vs lift missed ---
+    o = analysis.opportunities
+    os_ = o.summary
+    header("LIFT WORKED VS MISSED")
+    add(
+        f"  worked {os_.n_worked} encounters for {os_.height_gained_worked_m:+.0f} m"
+        f"   missed {os_.n_missed} worth maybe {os_.height_missed_estimate_m:.0f} m"
+    )
+    if os_.n_worked + os_.n_missed:
+        add(f"  conversion rate: {os_.conversion_rate:.0%} of lift touched became climb")
+    for opp in o.worked[:5]:
+        add(
+            f"  worked  {opp.start_utc}  {opp.duration_s:3.0f}s"
+            f"  +{opp.alt_change_m:4.0f} m  air +{opp.airmass_lift_ms:.2f} m/s"
+            f"  turned {opp.degrees_turned:+5.0f} deg"
+        )
+    for opp in o.missed[:5]:
+        add(
+            f"  missed  {opp.start_utc}  {opp.duration_s:3.0f}s"
+            f"  air +{opp.airmass_lift_ms:.2f} m/s (peak +{opp.peak_airmass_lift_ms:.2f})"
+            f"  turned {opp.degrees_turned:+5.0f} deg  at {opp.alt_m:.0f} m"
+        )
+    if o.repeat_patches:
+        add(
+            f"  {len(o.repeat_patches)} patch(es) hit more than once -- repeated"
+            " hits on one patch are the signal worth acting on:"
+        )
+        for group in o.repeat_patches[:3]:
+            times = ", ".join(opp.start_utc for opp in group)
+            add(f"    {len(group)} hits near {group[0].alt_m:.0f} m: {times}")
+
     # --- the launch-area question ---
     header("LAUNCH AREA")
     add(

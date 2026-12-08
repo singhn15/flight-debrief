@@ -52,6 +52,18 @@ class Config:
     # purpose -- see the plan's reconciliation table.
     baseline_straight_turn_rate_deg_s: float = 8.0
 
+    # --- lift opportunities (opportunities.py) ---
+    # How much better than neutral glide the air has to be before an
+    # encounter counts, and how long it has to last. From the Spec side
+    # (docs/missed_thermals.py LIFT_MARGIN / MIN_DUR).
+    missed_lift_margin_ms: float = 0.6
+    missed_lift_min_duration_s: float = 6.0
+    # A circling encounter must actually gain this much to count as worked.
+    worked_lift_min_gain_m: float = 8.0
+    # Encounters within this distance of each other are the same patch of
+    # air -- repeated hits on one patch are the signal worth acting on.
+    repeat_encounter_radius_m: float = 300.0
+
     # --- wind estimate (wind.py) ---
     wind_grid_search_range_ms: float = 8.0
     wind_grid_search_step_ms: float = 0.1
