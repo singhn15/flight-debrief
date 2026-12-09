@@ -236,6 +236,20 @@ def test_series_of_an_unknown_flight_is_404(client):
     assert client.get("/api/flights/9999/series").status_code == 404
 
 
+# --- frontend shell -----------------------------------------------------
+
+
+def test_index_is_never_cached(client):
+    """index.html points at content-hashed bundles. If a browser caches the
+    shell it keeps loading an old bundle, which is indistinguishable from a
+    bug that was already fixed."""
+    response = client.get("/")
+    if response.status_code == 404:
+        pytest.skip("frontend not built")
+    assert response.status_code == 200
+    assert "no-cache" in response.headers.get("cache-control", "")
+
+
 # --- trends -------------------------------------------------------------
 
 

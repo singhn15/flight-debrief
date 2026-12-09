@@ -318,16 +318,20 @@ def delete_flight(conn: sqlite3.Connection, flight_id: int) -> bool:
 # pilot flew, which made it read as a worsening trend when it was really
 # just measuring longer flights. `conversion_rate` is the same information
 # normalised, and stays.
-TREND_METRICS: dict[str, dict[str, str]] = {
-    "airtime_s": {"label": "Airtime", "unit": "min", "better": "higher"},
-    "max_alt_above_launch_m": {"label": "Height above launch", "unit": "m", "better": "higher"},
-    "total_climb_m": {"label": "Total climb", "unit": "m", "better": "higher"},
-    "share_of_turns_gaining": {"label": "Turns that gained", "unit": "%", "better": "higher"},
-    "conversion_rate": {"label": "Lift converted", "unit": "%", "better": "higher"},
-    "achieved_glide_ratio": {"label": "Achieved glide ratio", "unit": "", "better": "higher"},
-    "baseline_sink_ms": {"label": "Neutral-glide sink", "unit": "m/s", "better": "higher"},
-    "track_length_m": {"label": "Track length", "unit": "km", "better": "higher"},
-    "alt_above_launch_3min_m": {"label": "Height vs launch at 3 min", "unit": "m", "better": "higher"},
+# `digits` is the display precision. It is declared rather than guessed
+# from the unit: a unitless metric is not necessarily a whole number, and
+# rounding the glide ratio to "9" throws away the difference between a
+# good day and a bad one.
+TREND_METRICS: dict[str, dict] = {
+    "airtime_s": {"label": "Airtime", "unit": "min", "better": "higher", "digits": 0},
+    "max_alt_above_launch_m": {"label": "Height above launch", "unit": "m", "better": "higher", "digits": 0},
+    "total_climb_m": {"label": "Total climb", "unit": "m", "better": "higher", "digits": 0},
+    "share_of_turns_gaining": {"label": "Turns that gained", "unit": "%", "better": "higher", "digits": 0},
+    "conversion_rate": {"label": "Lift converted", "unit": "%", "better": "higher", "digits": 0},
+    "achieved_glide_ratio": {"label": "Achieved glide ratio", "unit": "", "better": "higher", "digits": 2},
+    "baseline_sink_ms": {"label": "Neutral-glide sink", "unit": "m/s", "better": "higher", "digits": 2},
+    "track_length_m": {"label": "Track length", "unit": "km", "better": "higher", "digits": 1},
+    "alt_above_launch_3min_m": {"label": "Height vs launch at 3 min", "unit": "m", "better": "higher", "digits": 0},
 }
 
 

@@ -272,6 +272,9 @@ export interface TrendMetric {
   label: string
   unit: string
   better: 'higher' | 'lower'
+  /** Display precision, declared by the backend rather than guessed from
+   *  the unit — a unitless metric still needs decimals. */
+  digits: number
 }
 
 export interface Trends {

@@ -191,6 +191,20 @@ uv run pytest                      # Python: 321 tests
 cd frontend && npm test            # frontend: 34 tests
 ```
 
+### Looking at the frontend
+
+Tests can tell you a component renders; they cannot tell you it looks right.
+The track map passed its tests for a whole release while being completely
+broken on screen, because the component caught the exception and showed a
+placeholder. Drive a real browser instead:
+
+```bash
+./scripts/shoot.sh                 # all views, light and dark -> .screenshots/
+./scripts/shoot.sh '#/flights/12'  # one route
+```
+
+It starts the server if one isn't running and shoots with headless Chrome.
+
 Three layers. Unit tests check each stage against synthetic data with known
 answers — a known climb rate, a known number of circles, an injected wind
 the fit has to recover. Golden tests freeze the full output for every real

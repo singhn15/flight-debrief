@@ -194,8 +194,7 @@ def cmd_trends(args) -> int:
         scale = {"min": 1 / 60, "%": 100, "km": 1 / 1000}.get(unit, 1.0)
         scaled = [v * scale if v is not None else None for v in values]
         shown = [v for v in scaled if v is not None]
-        whole = all(float(v).is_integer() for v in shown)
-        spec = "%6.0f" if whole or max(abs(v) for v in shown) >= 20 else "%6.2f"
+        spec = f"%6.{meta.get('digits', 1)}f"
 
         rendered = " ".join(
             (spec % v) if v is not None else "     –" for v in scaled

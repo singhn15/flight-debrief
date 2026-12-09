@@ -23,3 +23,6 @@ frontend/dist/
 
 # Screenshots dropped in for review
 shot.png
+
+# Screenshots from scripts/shoot.sh
+.screenshots/

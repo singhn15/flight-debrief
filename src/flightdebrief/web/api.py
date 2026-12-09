@@ -259,7 +259,14 @@ def analyze_path(path: str) -> dict:
 
 def _mount_frontend() -> None:
     """Serve the built frontend, falling back to index.html so client-side
-    routes survive a page reload."""
+    routes survive a page reload.
+
+    Caching is split deliberately. Vite fingerprints every asset filename
+    with a content hash, so those can be cached forever. index.html carries
+    the pointer to the current hashes and must never be cached: a stale
+    shell loads a stale bundle, which looks exactly like a bug that was
+    already fixed.
+    """
     dist = frontend_dir()
     if dist is None:
         return
@@ -269,6 +276,7 @@ def _mount_frontend() -> None:
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
 
     index = dist / "index.html"
+    NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
@@ -276,7 +284,7 @@ def _mount_frontend() -> None:
         if full_path and candidate.is_file():
             return FileResponse(candidate)
         if index.is_file():
-            return FileResponse(index)
+            return FileResponse(index, headers=NO_CACHE)
         raise HTTPException(status_code=404, detail="frontend not built")
 
 

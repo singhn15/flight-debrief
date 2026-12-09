@@ -10,7 +10,12 @@
  * On a handful of flights almost nothing clears that bar.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { api, errorMessage, type Trends as TrendsData } from '../api'
+import {
+  api,
+  errorMessage,
+  type TrendMetric,
+  type Trends as TrendsData,
+} from '../api'
 import {
   Card,
   DataTable,
@@ -21,16 +26,20 @@ import {
 import { shortDate } from '../format'
 import '../components/charts.css'
 
-const SCALES: Record<string, { factor: number; digits: number; suffix: string }> = {
-  min: { factor: 1 / 60, digits: 0, suffix: ' min' },
-  '%': { factor: 100, digits: 0, suffix: '%' },
-  km: { factor: 1 / 1000, digits: 1, suffix: ' km' },
-  m: { factor: 1, digits: 0, suffix: ' m' },
-  'm/s': { factor: 1, digits: 2, suffix: ' m/s' },
+/** Unit -> how to convert the stored SI value and label it. Precision is
+ *  not derived from the unit — the backend declares it per metric, because
+ *  a unitless figure like glide ratio still needs decimals. */
+const SCALES: Record<string, { factor: number; suffix: string }> = {
+  min: { factor: 1 / 60, suffix: ' min' },
+  '%': { factor: 100, suffix: '%' },
+  km: { factor: 1 / 1000, suffix: ' km' },
+  m: { factor: 1, suffix: ' m' },
+  'm/s': { factor: 1, suffix: ' m/s' },
 }
 
-function scaleFor(unit: string) {
-  return SCALES[unit] ?? { factor: 1, digits: unit === '' ? 0 : 1, suffix: '' }
+function scaleFor(meta: TrendMetric) {
+  const base = SCALES[meta.unit] ?? { factor: 1, suffix: '' }
+  return { ...base, digits: meta.digits ?? 1 }
 }
 
 /** Least-squares change across the series, compared against its scatter. */
@@ -135,7 +144,7 @@ function TrendCell({
   data: TrendsData
 }) {
   const meta = data.metrics[metricKey]
-  const scale = scaleFor(meta.unit)
+  const scale = scaleFor(meta)
 
   const points = useMemo(
     () =>
@@ -255,7 +264,7 @@ function TrendTable({ data }: { data: TrendsData }) {
           date: shortDate(flight.flight_date),
         }
         for (const key of keys) {
-          const scale = scaleFor(data.metrics[key].unit)
+          const scale = scaleFor(data.metrics[key])
           const raw = flight[key]
           row[key] =
             typeof raw === 'number'
