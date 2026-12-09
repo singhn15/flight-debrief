@@ -148,13 +148,24 @@ function collapseIcon() {
 
 /** Build the whole map: base layers, the coloured track, the markers and
  *  the controls. Returns the map and a teardown, or throws. */
-function buildMap(
+export function buildMap(
   node: HTMLDivElement,
   series: FlightSeries,
   worked: LiftOpportunity[],
   missed: LiftOpportunity[],
 ): { map: L.Map; teardown: () => void } {
   const map = L.map(node, { zoomControl: true, attributionControl: true })
+
+  // Fit the view BEFORE adding anything to it. A Leaflet map has no centre
+  // or zoom until one is set, and adding a vector layer to a view-less map
+  // throws from deep inside the renderer (Polyline._clipPoints reads the
+  // pixel bounds, which do not exist yet).
+  map.fitBounds(
+    L.latLngBounds(
+      series.lat.map((lat, i) => [lat, series.lon[i]] as [number, number]),
+    ),
+    { padding: [24, 24] },
+  )
 
   // Base layers, with the last choice remembered.
   const layers: Record<string, L.TileLayer> = {}
@@ -235,13 +246,6 @@ function buildMap(
       .bindTooltip(`Missed · ${opp.start_utc} · air ${vario(opp.airmass_lift_ms)}`)
   }
 
-  map.fitBounds(
-    L.latLngBounds(
-      series.lat.map((lat, i) => [lat, series.lon[i]] as [number, number]),
-    ),
-    { padding: [24, 24] },
-  )
-
   const removeFullscreen = addFullscreenControl(map, node)
 
   return {
@@ -268,7 +272,7 @@ export function TrackMap({
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const markerRef = useRef<L.CircleMarker | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
 
   useEffect(() => {
     const node = container.current
@@ -280,8 +284,10 @@ export function TrackMap({
     try {
       built = buildMap(node, series, worked, missed)
     } catch (err) {
-      console.warn('track map could not be drawn', err)
-      setFailed(true)
+      // Reported, not swallowed: a map that quietly shows a placeholder is
+      // indistinguishable from one that never worked.
+      console.error('track map could not be drawn', err)
+      setFailure(err instanceof Error ? err.message : String(err))
       return
     }
     mapRef.current = built.map
@@ -319,10 +325,13 @@ export function TrackMap({
     }
   }, [highlightIdx, series])
 
-  if (failed) {
+  if (failure !== null) {
     return (
       <div className="map map-fallback">
-        The map could not be drawn here. The flight's numbers are unaffected.
+        <div>
+          <p>The map could not be drawn. The flight's numbers are unaffected.</p>
+          <code>{failure}</code>
+        </div>
       </div>
     )
   }

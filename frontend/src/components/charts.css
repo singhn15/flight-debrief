@@ -193,6 +193,17 @@
   font-size: 0.86rem;
 }
 
+.map-fallback p {
+  margin: 0 0 8px;
+}
+
+.map-fallback code {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--critical);
+  word-break: break-word;
+}
+
 /* Leaflet's own controls don't follow our tokens; nudge the attribution so
    it stays legible in dark mode. */
 .leaflet-container {

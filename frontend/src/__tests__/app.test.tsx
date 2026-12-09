@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App'
 import { Barograph } from '../components/Barograph'
+import { buildMap } from '../components/TrackMap'
 import { LiftOpportunities } from '../components/LiftOpportunities'
 import { FlightList } from '../pages/FlightList'
 import { FlightDetail } from '../pages/FlightDetail'
@@ -282,6 +283,71 @@ describe('barograph', () => {
     )
     expect(container.querySelectorAll('.band')).toHaveLength(0)
     expect(container.querySelector('.alt-line')).toBeTruthy()
+  })
+})
+
+// --- track map ---------------------------------------------------------
+
+describe('track map', () => {
+  /** jsdom reports every element as zero-sized, which Leaflet treats as a
+   *  broken map. Giving the container a size lets the real build run. */
+  function sizedContainer() {
+    const node = document.createElement('div')
+    Object.defineProperty(node, 'clientWidth', { value: 800 })
+    Object.defineProperty(node, 'clientHeight', { value: 420 })
+    document.body.appendChild(node)
+    return node
+  }
+
+  it('builds without throwing', () => {
+    // The regression that motivated this test: the view has to be fitted
+    // before any vector layer is added. Adding a polyline to a map with no
+    // centre or zoom throws from inside Leaflet's renderer, which the
+    // component caught and showed as "map could not be drawn" — so the map
+    // silently never worked.
+    const { map, teardown } = buildMap(
+      sizedContainer(),
+      SERIES,
+      DETAIL.analysis.opportunities.worked,
+      DETAIL.analysis.opportunities.missed,
+    )
+    expect(map.getZoom()).toBeGreaterThan(0)
+    expect(map.getCenter()).toBeTruthy()
+    teardown()
+  })
+
+  it('fits the view to the whole track', () => {
+    const { map, teardown } = buildMap(sizedContainer(), SERIES, [], [])
+    const bounds = map.getBounds()
+    for (let i = 0; i < SERIES.lat.length; i += 50) {
+      expect(bounds.contains([SERIES.lat[i], SERIES.lon[i]])).toBe(true)
+    }
+    teardown()
+  })
+
+  it('offers a topographic layer with contours by default', () => {
+    localStorage.removeItem('fd-map-layer')
+    const node = sizedContainer()
+    const { map, teardown } = buildMap(node, SERIES, [], [])
+    let topo = false
+    map.eachLayer((layer) => {
+      const url = (layer as { _url?: string })._url ?? ''
+      if (url.includes('opentopomap')) topo = true
+    })
+    expect(topo).toBe(true)
+    teardown()
+  })
+
+  it('adds a fullscreen control', () => {
+    const node = sizedContainer()
+    const { teardown } = buildMap(node, SERIES, [], [])
+    expect(node.querySelector('.fd-fullscreen')).toBeTruthy()
+    teardown()
+  })
+
+  it('builds for a flight with no lift encounters', () => {
+    const { teardown } = buildMap(sizedContainer(), SERIES_SLEDDER, [], [])
+    teardown()
   })
 })
 

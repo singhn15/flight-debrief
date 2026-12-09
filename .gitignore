@@ -20,3 +20,6 @@ raw-igc/
 # Frontend
 node_modules/
 frontend/dist/
+
+# Screenshots dropped in for review
+shot.png
