@@ -4,6 +4,7 @@
     flightdebrief import <path|dir>      analyse and store
     flightdebrief list                   stored flights
     flightdebrief trends                 metrics across stored flights
+    flightdebrief heatmap                where lift has been found, pooled
     flightdebrief serve                  the web app
 """
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import heatmap as heatmap_mod
 from . import store
 from .analysis import analyze
 from .config import Config
@@ -80,6 +82,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_db_flag(trends_cmd)
     _add_json_flag(trends_cmd)
+
+    heat_cmd = subparsers.add_parser(
+        "heatmap",
+        help="Pool lift across every stored flight onto a grid over the site.",
+    )
+    heat_cmd.add_argument(
+        "--cell",
+        type=float,
+        default=heatmap_mod.DEFAULT_CELL_M,
+        metavar="METRES",
+        help=f"grid cell size (default: {heatmap_mod.DEFAULT_CELL_M:.0f})",
+    )
+    heat_cmd.add_argument(
+        "--min-flights",
+        type=int,
+        default=heatmap_mod.DEFAULT_MIN_FLIGHTS,
+        metavar="N",
+        help=(
+            "how many separate flights must have visited a cell before it "
+            f"counts (default: {heatmap_mod.DEFAULT_MIN_FLIGHTS})"
+        ),
+    )
+    heat_cmd.add_argument(
+        "--top", type=int, default=12, metavar="N", help="rows to print (default: 12)"
+    )
+    _add_db_flag(heat_cmd)
+    _add_json_flag(heat_cmd)
+    _add_config_flag(heat_cmd)
 
     serve_cmd = subparsers.add_parser("serve", help="Run the web app.")
     serve_cmd.add_argument("--host", default="127.0.0.1", help="default: 127.0.0.1")
@@ -270,6 +300,87 @@ def _trend_direction(values: list[float], better: str) -> str:
     return f"{arrow} {'improving' if improving else 'declining'}"
 
 
+def cmd_heatmap(args) -> int:
+    conn = store.connect(args.db)
+    result = heatmap_mod.compute_heatmap(
+        conn, _load_config(args), cell_m=args.cell, min_flights=args.min_flights
+    )
+
+    if args.as_json:
+        from dataclasses import asdict
+
+        payload = asdict(result)
+        payload["bounds"] = result.bounds
+        json.dump(payload, sys.stdout, indent=2)
+        print()
+        return 0
+
+    if not result.cells:
+        print("nothing to map yet -- run: flightdebrief import raw-igc/")
+        for warning in result.warnings:
+            print(f"  ! {warning}")
+        return 0
+
+    print(
+        f"LIFT MAP across {result.n_flights} flights "
+        f"({result.total_hours:.1f} hours airborne)"
+    )
+    print(
+        f"  {result.cell_m:.0f} m cells, shown where at least "
+        f"{result.min_flights} separate flights visited."
+        f"  {result.n_cells_below_threshold} cell(s) hidden for falling short."
+    )
+    print(
+        f"  Site median air-relative lift is {result.median_lift_ms:+.2f} m/s,"
+        " so that is the line between better and worse than typical."
+    )
+    for warning in result.warnings:
+        print(f"  ! {warning}")
+
+    def table(title: str, cells: list, note: str) -> None:
+        print(f"\n{title}")
+        print(f"  {note}")
+        print(
+            f"  {'latitude':>9} {'longitude':>10} {'mean':>7} {'vs site':>8}"
+            f" {'best':>7} {'flights':>8} {'minutes':>8} {'height':>7}"
+        )
+        for cell in cells:
+            print(
+                f"  {cell.lat:9.4f} {cell.lon:10.4f} {cell.mean_lift_ms:+7.2f}"
+                f" {cell.mean_lift_ms - result.median_lift_ms:+8.2f}"
+                f" {cell.best_lift_ms:+7.2f} {cell.n_flights:8d}"
+                f" {cell.seconds / 60:8.1f} {cell.mean_alt_m:6.0f} m"
+            )
+
+    table(
+        "STRONGEST AIR",
+        result.cells[: args.top],
+        "Ranked by mean lift. A cell near the flight threshold is one or two"
+        " good days, not a feature.",
+    )
+
+    # The same ranking with a higher bar: cells that have proved themselves
+    # over many separate days.
+    proven_bar = max(result.min_flights + 2, 5)
+    proven = result.ranked(proven_bar)
+    if proven:
+        table(
+            f"MOST CONSISTENT (visited on {proven_bar}+ flights)",
+            proven[: args.top],
+            "These are the ones worth planning around.",
+        )
+
+    sinkiest = sorted(result.cells, key=lambda c: c.mean_lift_ms)[:5]
+    table("WORST AIR", sinkiest, "Where the air has reliably gone down.")
+
+    print(
+        "\n  This maps where you flew, not where lift is: a blank area is one"
+        "\n  you have never visited. It also marks where thermals were"
+        "\n  contacted, which is downwind of whatever set them off."
+    )
+    return 0
+
+
 def cmd_serve(args) -> int:
     try:
         import uvicorn
@@ -301,6 +412,7 @@ COMMANDS = {
     "import": cmd_import,
     "list": cmd_list,
     "trends": cmd_trends,
+    "heatmap": cmd_heatmap,
     "serve": cmd_serve,
 }
 

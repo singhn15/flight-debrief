@@ -18,8 +18,9 @@ uv run flightdebrief import raw-igc/
 uv run flightdebrief serve          # http://127.0.0.1:8000
 ```
 
-Three views: a sortable logbook, a per-flight page with a barograph and a
-vario-coloured track map, and trends across flights. Hovering the barograph
+Four views: a sortable logbook, a per-flight page with a barograph and a
+vario-coloured track map, trends across flights, and a lift map pooling
+every flight. Hovering the barograph
 moves a marker along the track, and the lift tables highlight on the chart.
 
 For frontend development, run the API and Vite side by side — the dev server
@@ -38,6 +39,7 @@ uv run flightdebrief analyze <flight>.igc --json     # machine-readable
 uv run flightdebrief import raw-igc/                 # analyse and store
 uv run flightdebrief list                            # stored flights
 uv run flightdebrief trends                          # metrics over time
+uv run flightdebrief heatmap                         # where you find lift
 ```
 
 Inside Claude Code, `/flight-debrief <path.igc>` runs the analysis and
@@ -103,6 +105,34 @@ have saved. And turning itself costs sink, so not every pass-through was a
 mistake. What is worth acting on is repetition — encounters within 300 m of
 each other are grouped, and the same patch hit three times is a real signal
 rather than noise.
+
+### The lift map
+
+Every airborne second of every stored flight, pooled onto a grid over the
+site. Each flight's vario is first measured against that flight's own
+neutral-glide sink, which is what makes days comparable — the result
+describes the air rather than the wing or the loading.
+
+What decides whether a square means anything is **how many separate flights
+visited it**, not how many samples landed in it. Three hundred samples from
+one flight is one thermal on one day; thirty samples from ten flights is a
+feature of the terrain. Squares below the threshold are hidden, and opacity
+carries the count above it.
+
+Colour is centred on the **site median**, not on zero. A pilot spends
+disproportionate time circling in rising air, so the pooled median is
+positive (+0.17 m/s on this logbook) and a zero midpoint would paint almost
+the whole site as lift. Centred on the median, a square answers the useful
+question: is this air better or worse than typical here?
+
+Two limits that shape how much to trust it:
+
+- **It only knows where you flew.** A blank area is one never visited, not
+  one without lift — and pilots fly where they already expect lift, so the
+  map partly reflects belief rather than testing it.
+- **It maps where thermals were contacted**, which is downwind of whatever
+  triggered them. Correcting for that needs height above terrain, which
+  this project does not have yet.
 
 ## Design notes
 
@@ -173,6 +203,7 @@ src/flightdebrief/
   metrics.py       whole-flight summary, baseline sink, per-minute table
   segments.py      lift segments, turns, thermals, glide ratio
   opportunities.py lift worked vs lift flown through
+  heatmap.py       lift pooled across flights onto a grid
   wind.py          grid-search fit + circle-drift cross-check
   analysis.py      the pipeline: file in, one Analysis out
   report.py        text and JSON rendering
@@ -185,7 +216,8 @@ frontend/src/
   components/Barograph.tsx   height vs time, turns and lift marked
   components/TrackMap.tsx    track coloured by vario (Leaflet)
   components/LiftOpportunities.tsx
-  pages/                     FlightList, FlightDetail, Trends
+  components/mapkit.ts       base layers and fullscreen, shared by both maps
+  pages/                     FlightList, FlightDetail, Trends, LiftMap
 ```
 
 The layering is deliberate: nothing that computes a number lives above
@@ -195,8 +227,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 324 tests
-cd frontend && npm test            # frontend: 70 tests
+uv run pytest                      # Python: 354 tests
+cd frontend && npm test            # frontend: 78 tests
 ```
 
 ### Looking at the frontend

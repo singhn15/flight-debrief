@@ -7,18 +7,21 @@ import { useEffect, useState } from 'react'
 import { FlightList } from './pages/FlightList'
 import { FlightDetail } from './pages/FlightDetail'
 import { Trends } from './pages/Trends'
+import { LiftMap } from './pages/LiftMap'
 import './App.css'
 
 type Route =
   | { view: 'flights' }
   | { view: 'flight'; id: number }
   | { view: 'trends' }
+  | { view: 'liftmap' }
 
 function parseHash(): Route {
   // Views carry their settings as a query string (#/trends?group=month),
   // which the route itself must ignore.
   const hash = window.location.hash.split('?')[0].replace(/^#\/?/, '')
   if (hash === 'trends') return { view: 'trends' }
+  if (hash === 'lift') return { view: 'liftmap' }
   const match = hash.match(/^flights\/(\d+)$/)
   if (match) return { view: 'flight', id: Number(match[1]) }
   return { view: 'flights' }
@@ -67,7 +70,11 @@ export default function App() {
         <div className="nav-links">
           <a
             href="#/"
-            aria-current={route.view !== 'trends' ? 'page' : undefined}
+            aria-current={
+              route.view === 'flights' || route.view === 'flight'
+                ? 'page'
+                : undefined
+            }
           >
             Flights
           </a>
@@ -76,6 +83,12 @@ export default function App() {
             aria-current={route.view === 'trends' ? 'page' : undefined}
           >
             Trends
+          </a>
+          <a
+            href="#/lift"
+            aria-current={route.view === 'liftmap' ? 'page' : undefined}
+          >
+            Lift map
           </a>
         </div>
         <div className="toggle-group theme-toggle">
@@ -104,6 +117,7 @@ export default function App() {
           />
         )}
         {route.view === 'trends' && <Trends />}
+        {route.view === 'liftmap' && <LiftMap />}
       </main>
 
       <footer className="footer">

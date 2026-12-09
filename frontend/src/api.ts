@@ -287,6 +287,50 @@ export interface Trends {
   })[]
 }
 
+export interface HeatCell {
+  lat: number
+  lon: number
+  lat_min: number
+  lat_max: number
+  lon_min: number
+  lon_max: number
+  mean_lift_ms: number
+  best_lift_ms: number
+  seconds: number
+  /** How many separate flights visited — the confidence signal. */
+  n_flights: number
+  mean_alt_m: number
+}
+
+export interface ClimbStart {
+  lat: number
+  lon: number
+  alt_m: number
+  gain_m: number
+  flight_date: string | null
+  start_utc: string
+}
+
+export interface Heatmap {
+  cells: HeatCell[]
+  climb_starts: ClimbStart[]
+  cell_m: number
+  min_flights: number
+  n_flights: number
+  n_samples: number
+  total_hours: number
+  n_cells_below_threshold: number
+  /** Colour scales centre here, not on zero — see the backend module. */
+  median_lift_ms: number
+  warnings: string[]
+  bounds: {
+    lat_min: number
+    lat_max: number
+    lon_min: number
+    lon_max: number
+  } | null
+}
+
 export interface ImportResult {
   imported: { id: number; file: string; created: boolean }[]
   failed: { file: string; error: string }[]
@@ -339,6 +383,8 @@ export const api = {
   series: (id: number, maxPoints = 4000) =>
     request<FlightSeries>(`/flights/${id}/series?max_points=${maxPoints}`),
   trends: () => request<Trends>('/trends'),
+  heatmap: (cellM: number, minFlights: number) =>
+    request<Heatmap>(`/heatmap?cell_m=${cellM}&min_flights=${minFlights}`),
   importFlights: (path?: string) =>
     request<ImportResult>(
       `/import${path ? `?path=${encodeURIComponent(path)}` : ''}`,

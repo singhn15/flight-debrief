@@ -236,6 +236,65 @@ def test_series_of_an_unknown_flight_is_404(client):
     assert client.get("/api/flights/9999/series").status_code == 404
 
 
+# --- heatmap ------------------------------------------------------------
+
+
+def test_heatmap_pools_every_flight(client):
+    payload = client.get("/api/heatmap").json()
+    assert payload["n_flights"] == len(REAL_FLIGHTS)
+    assert payload["n_samples"] > 1000
+    assert payload["cells"]
+    assert payload["bounds"] is not None
+
+
+def test_heatmap_cells_carry_their_own_confidence(client):
+    payload = client.get("/api/heatmap", params={"min_flights": 4}).json()
+    assert all(c["n_flights"] >= 4 for c in payload["cells"])
+
+
+def test_a_higher_bar_shows_fewer_squares(client):
+    loose = client.get("/api/heatmap", params={"min_flights": 2}).json()
+    strict = client.get("/api/heatmap", params={"min_flights": 8}).json()
+    assert len(strict["cells"]) < len(loose["cells"])
+    assert strict["n_cells_below_threshold"] > loose["n_cells_below_threshold"]
+
+
+def test_cell_size_changes_the_resolution(client):
+    fine = client.get("/api/heatmap", params={"cell_m": 100}).json()
+    coarse = client.get("/api/heatmap", params={"cell_m": 300}).json()
+    assert len(fine["cells"]) > len(coarse["cells"])
+
+
+def test_heatmap_parameters_are_clamped(client):
+    """A hand-typed URL shouldn't be able to ask for a million cells."""
+    silly = client.get("/api/heatmap", params={"cell_m": 1, "min_flights": 0}).json()
+    assert silly["cell_m"] >= 50
+    assert silly["min_flights"] >= 1
+
+
+def test_heatmap_is_cached_between_calls(client):
+    """Pooling re-parses every IGC file, so a repeat call must not redo it."""
+    import time
+
+    client.get("/api/heatmap")  # warm
+    start = time.perf_counter()
+    client.get("/api/heatmap")
+    assert time.perf_counter() - start < 1.0
+
+
+def test_heatmap_payload_is_finite_json(client):
+    """NaN is not valid JSON and would break the frontend's parse."""
+    text = client.get("/api/heatmap").text
+    assert "NaN" not in text and "Infinity" not in text
+
+
+def test_heatmap_on_an_empty_database(empty_client):
+    payload = empty_client.get("/api/heatmap").json()
+    assert payload["cells"] == []
+    assert payload["n_flights"] == 0
+    assert payload["warnings"]
+
+
 # --- frontend shell -----------------------------------------------------
 
 

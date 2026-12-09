@@ -26,6 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .. import heatmap as heatmap_mod
 from .. import store
 from ..analysis import analyze
 from ..config import Config
@@ -194,6 +195,39 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
         # map a segment's start_idx/end_idx onto these arrays.
         "source_index": [int(i) for i in keep],
     }
+
+
+# Pooling the whole logbook means re-parsing every IGC file, a few seconds
+# for a season. Cached in process, keyed on the parameters and on how many
+# flights are stored, so an import invalidates it.
+_heatmap_cache: dict[tuple, object] = {}
+
+
+@app.get(f"{API_PREFIX}/heatmap")
+def get_heatmap(
+    cell_m: float = heatmap_mod.DEFAULT_CELL_M,
+    min_flights: int = heatmap_mod.DEFAULT_MIN_FLIGHTS,
+) -> dict:
+    """Air-relative lift pooled across every stored flight, on a grid."""
+    cell_m = max(50.0, min(cell_m, 1000.0))
+    min_flights = max(1, min(min_flights, 50))
+
+    with db() as conn:
+        n_flights = conn.execute("SELECT COUNT(*) AS n FROM flights").fetchone()["n"]
+        key = (cell_m, min_flights, n_flights)
+        cached = _heatmap_cache.get(key)
+        if cached is None:
+            result = heatmap_mod.compute_heatmap(
+                conn, load_config(), cell_m=cell_m, min_flights=min_flights
+            )
+            payload = asdict(result)
+            payload["bounds"] = result.bounds
+            # One entry per parameter set is plenty; clear rather than grow.
+            if len(_heatmap_cache) > 8:
+                _heatmap_cache.clear()
+            _heatmap_cache[key] = payload
+            cached = payload
+    return cached  # type: ignore[return-value]
 
 
 @app.get(f"{API_PREFIX}/trends")

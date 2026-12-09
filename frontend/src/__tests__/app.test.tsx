@@ -19,7 +19,14 @@ import { LiftOpportunities } from '../components/LiftOpportunities'
 import { FlightList } from '../pages/FlightList'
 import { FlightDetail } from '../pages/FlightDetail'
 import { Trends } from '../pages/Trends'
-import type { FlightDetail as Detail, FlightSeries, FlightSummary, Trends as TrendsData } from '../api'
+import { LiftMap } from '../pages/LiftMap'
+import type {
+  FlightDetail as Detail,
+  FlightSeries,
+  FlightSummary,
+  Heatmap as HeatmapData,
+  Trends as TrendsData,
+} from '../api'
 
 import flights from './fixtures/flights.json'
 import flightDetail from './fixtures/flight-detail.json'
@@ -27,6 +34,7 @@ import flightSledder from './fixtures/flight-sledder.json'
 import series from './fixtures/series.json'
 import seriesSledder from './fixtures/series-sledder.json'
 import trends from './fixtures/trends.json'
+import heatmapFixture from './fixtures/heatmap.json'
 
 const FLIGHTS = flights as unknown as FlightSummary[]
 const DETAIL = flightDetail as unknown as Detail
@@ -34,6 +42,7 @@ const SLEDDER = flightSledder as unknown as Detail
 const SERIES = series as unknown as FlightSeries
 const SERIES_SLEDDER = seriesSledder as unknown as FlightSeries
 const TRENDS = trends as unknown as TrendsData
+const HEATMAP = heatmapFixture as unknown as HeatmapData
 
 /** Route /api/* to the captured fixtures. */
 function mockApi(overrides: Record<string, unknown> = {}) {
@@ -46,6 +55,7 @@ function mockApi(overrides: Record<string, unknown> = {}) {
         '/api/flights/12': DETAIL,
         '/api/flights/8': SLEDDER,
         '/api/trends': TRENDS,
+        ...(url.startsWith('/api/heatmap') ? { [url]: HEATMAP } : {}),
         '/api/health': { status: 'ok', flights: FLIGHTS.length, db: 'x', igc_dir: 'y' },
         ...overrides,
       }
@@ -56,6 +66,9 @@ function mockApi(overrides: Record<string, unknown> = {}) {
             headers: { 'Content-Type': 'application/json' },
           })
         }
+      }
+      if (url.startsWith('/api/heatmap')) {
+        return new Response(JSON.stringify(HEATMAP), { status: 200 })
       }
       if (url.startsWith('/api/flights/12/series')) {
         return new Response(JSON.stringify(SERIES), { status: 200 })
@@ -541,6 +554,69 @@ describe('trends', () => {
   })
 })
 
+// --- lift map ----------------------------------------------------------
+
+describe('lift map', () => {
+  it('summarises what went into the map', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(screen.getByText('Flights pooled')).toBeTruthy()
+    expect(screen.getByText('Squares shown')).toBeTruthy()
+    expect(screen.getByText('Typical air here')).toBeTruthy()
+  })
+
+  it('offers resolution and confidence controls', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(screen.getByRole('group', { name: /square size/i })).toBeTruthy()
+    expect(screen.getByRole('group', { name: /seen on at least/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '200 m' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '8 flights' })).toBeTruthy()
+  })
+
+  it('states the two limits of the map rather than burying them', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    // Sampling bias and thermal drift both change how the map should be read.
+    expect(screen.getByText(/maps where you flew, not where lift is/i)).toBeTruthy()
+    expect(screen.getByText(/downwind of whatever set them off/i)).toBeTruthy()
+  })
+
+  it('separates proven lift from the merely strongest square', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Most consistent lift')).toBeTruthy())
+    expect(
+      screen.getByText(/may just be one or two good days/i),
+    ).toBeTruthy()
+  })
+
+  it('also shows where the air reliably sinks', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where the air sinks')).toBeTruthy())
+  })
+
+  it('surfaces the analysis caveats', async () => {
+    expect(HEATMAP.warnings.length).toBeGreaterThan(0)
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText(/read these first/i)).toBeTruthy())
+  })
+
+  it('says so when there is nothing to map', async () => {
+    mockApi({})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ ...HEATMAP, cells: [], n_flights: 0, climb_starts: [] }),
+          { status: 200 },
+        ),
+      ),
+    )
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Nothing to map yet')).toBeTruthy())
+  })
+})
+
 // --- app shell ---------------------------------------------------------
 
 describe('app shell', () => {
@@ -559,6 +635,12 @@ describe('app shell', () => {
     window.location.hash = `#/flights/${DETAIL.id}`
     render(<App />)
     await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
+  })
+
+  it('routes to the lift map via the hash', async () => {
+    window.location.hash = '#/lift'
+    render(<App />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
   })
 
   it('offers all three theme choices', async () => {

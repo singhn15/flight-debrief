@@ -116,6 +116,19 @@ the scatter between them, and otherwise says "no clear trend". Respect that:
 on a handful of flights, most of what looks like progress is the weather.
 Do not read a trend into two endpoints.
 
+There is also a lift map pooling every stored flight onto a grid:
+
+```
+uv run flightdebrief heatmap --json
+```
+
+Use it when the pilot asks where lift is at their site. Lead with the
+*most consistent* squares (those visited on many separate flights), not the
+strongest ones — a square near the flight threshold is one or two good days.
+Always repeat its two limits: it maps where they flew rather than where lift
+is, and it marks where thermals were contacted, which is downwind of the
+trigger.
+
 The same data is browsable at `uv run flightdebrief serve`, which is worth
-pointing the pilot at when they want the barograph or the track map rather
-than numbers.
+pointing the pilot at when they want the barograph, the track map or the
+lift map rather than numbers.
