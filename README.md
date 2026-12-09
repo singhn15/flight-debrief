@@ -289,14 +289,17 @@ local, 1564 m → 750 m).
 ## Roadmap
 
 Done: parsing and detection, single-flight metrics, worked/missed lift,
-SQLite persistence, the JSON API, and the web app with barograph, track map
-and trends.
-
-Also added: a topographic base map with contour lines (plus street and
-satellite layers) and a fullscreen control.
+SQLite persistence, the JSON API, and the web app with barograph, track map,
+trends and the personal lift map. The base map carries contour lines (with
+street and satellite as alternates) and a fullscreen control.
 
 Still to come:
 
+- **Terrain elevation model** — every height in the app is currently height
+  above launch. A real elevation model would give height above ground, which
+  is the number that actually matters when deciding whether to commit to a
+  glide, and it would let the lift map correct each sample for the terrain
+  underneath it instead of pooling raw positions.
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).
@@ -305,13 +308,10 @@ Still to come:
   one turn run, so 8 of 28 flights yield nothing. Fitting centre + drift +
   rotation to a single circle would recover wind from one turn, with a real
   uncertainty.
-
-- **Calm-air polar** — a `polar` command that extracts real sink-vs-speed
-  points from a dedicated smooth-air glide test. Ozone publishes no polar
-  for the Geo 6, and thermic flight data can't supply one: a vario cannot
-  separate the wing's sink from the air's motion, and a pilot spends their
-  time in rising air, so the measured average is biased optimistic. Once
-  there are real points, sink scales as √(wing loading) to any weight.
-
-Open questions: whether to fetch a terrain elevation model for
-height above ground rather than height above launch.
+- **Calm-air polar** — extract real sink-vs-speed points from a dedicated
+  smooth-air glide test, surfaced as a view in the web app. Ozone publishes
+  no polar for the Geo 6, and thermic flight data can't supply one: a vario
+  cannot separate the wing's sink from the air's motion, and a pilot spends
+  their time in rising air, so the measured average is biased optimistic.
+  Once there are real points, sink scales as the square root of wing loading
+  to any takeoff weight.
