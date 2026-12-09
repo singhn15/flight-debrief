@@ -1,4 +1,5 @@
 {
+  "altitude_source": "pressure",
   "date": "2026-11-10",
   "extension_codes": [
     "FXA",
@@ -1770,95 +1771,46 @@
   "source_file": "nishant.20261110-132117.igc",
   "trim_fell_back": false,
   "warnings": [
-    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
+    "Wind is poorly constrained on this flight (4 circles to measure drift from) -- treat it as a hint, not a measurement."
   ],
   "wind": {
-    "circle_drift_max_kmh": 25.0969,
-    "circle_drift_min_kmh": 1.1932,
     "circle_drifts": [
       {
-        "drift_kmh": 10.6878,
-        "drift_toward_deg": 339.1339,
-        "duration_s": 62.0,
-        "start_utc": "07:42:58"
+        "drift_kmh": 6.7369,
+        "drift_toward_deg": 352.4835,
+        "duration_s": 25.5,
+        "start_utc": "07:43:15"
       },
       {
-        "drift_kmh": 1.1932,
-        "drift_toward_deg": 291.7801,
-        "duration_s": 85.0,
-        "start_utc": "07:45:35"
+        "drift_kmh": 3.8632,
+        "drift_toward_deg": 128.5324,
+        "duration_s": 21.0,
+        "start_utc": "07:45:43"
       },
       {
-        "drift_kmh": 15.9306,
-        "drift_toward_deg": 331.9907,
-        "duration_s": 41.0,
-        "start_utc": "07:47:26"
+        "drift_kmh": 1.9882,
+        "drift_toward_deg": 248.9138,
+        "duration_s": 26.5,
+        "start_utc": "07:46:04"
       },
       {
-        "drift_kmh": 2.9581,
-        "drift_toward_deg": 48.358,
-        "duration_s": 70.0,
-        "start_utc": "07:51:45"
-      },
-      {
-        "drift_kmh": 13.024,
-        "drift_toward_deg": 286.9049,
-        "duration_s": 48.0,
-        "start_utc": "07:53:42"
-      },
-      {
-        "drift_kmh": 16.3312,
-        "drift_toward_deg": 50.9082,
+        "drift_kmh": 1.2558,
+        "drift_toward_deg": 48.3436,
         "duration_s": 31.0,
-        "start_utc": "08:02:45"
-      },
-      {
-        "drift_kmh": 12.9027,
-        "drift_toward_deg": 349.7837,
-        "duration_s": 41.0,
-        "start_utc": "08:05:24"
-      },
-      {
-        "drift_kmh": 17.7153,
-        "drift_toward_deg": 298.9705,
-        "duration_s": 30.0,
-        "start_utc": "08:06:07"
-      },
-      {
-        "drift_kmh": 9.122,
-        "drift_toward_deg": 298.2285,
-        "duration_s": 41.0,
-        "start_utc": "08:06:42"
-      },
-      {
-        "drift_kmh": 9.8996,
-        "drift_toward_deg": 186.3877,
-        "duration_s": 35.0,
-        "start_utc": "08:07:32"
-      },
-      {
-        "drift_kmh": 25.0969,
-        "drift_toward_deg": 350.3842,
-        "duration_s": 29.0,
-        "start_utc": "08:08:44"
-      },
-      {
-        "drift_kmh": 20.4983,
-        "drift_toward_deg": 355.7334,
-        "duration_s": 30.0,
-        "start_utc": "08:10:28"
-      },
-      {
-        "drift_kmh": 24.7363,
-        "drift_toward_deg": 342.2568,
-        "duration_s": 30.0,
-        "start_utc": "08:11:09"
+        "start_utc": "07:51:58"
       }
     ],
     "confidence": "low",
-    "fitted_airspeed_kmh": 36.3006,
-    "from_deg": 146.9761,
-    "rms_ms": 1.2294,
-    "speed_kmh": 8.5873
+    "direction_agreement_deg": 48.5959,
+    "direction_consistency": 0.3293,
+    "fit_from_deg": 146.9761,
+    "fit_rms_ms": 1.2294,
+    "fit_speed_kmh": 8.5873,
+    "from_deg": 195.5721,
+    "n_circles": 4,
+    "source": "circle-drift",
+    "speed_kmh": 2.9257,
+    "speed_p25_kmh": 1.8051,
+    "speed_p75_kmh": 4.5816
   }
 }

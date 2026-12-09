@@ -42,10 +42,10 @@ function mockApi(overrides: Record<string, unknown> = {}) {
       const url = String(input)
       const routes: Record<string, unknown> = {
         '/api/flights': FLIGHTS,
-        '/api/flights/4': DETAIL,
-        '/api/flights/2': SLEDDER,
+        '/api/flights/12': DETAIL,
+        '/api/flights/8': SLEDDER,
         '/api/trends': TRENDS,
-        '/api/health': { status: 'ok', flights: 5, db: 'x', igc_dir: 'y' },
+        '/api/health': { status: 'ok', flights: FLIGHTS.length, db: 'x', igc_dir: 'y' },
         ...overrides,
       }
       for (const [path, body] of Object.entries(routes)) {
@@ -56,10 +56,10 @@ function mockApi(overrides: Record<string, unknown> = {}) {
           })
         }
       }
-      if (url.startsWith('/api/flights/4/series')) {
+      if (url.startsWith('/api/flights/12/series')) {
         return new Response(JSON.stringify(SERIES), { status: 200 })
       }
-      if (url.startsWith('/api/flights/2/series')) {
+      if (url.startsWith('/api/flights/8/series')) {
         return new Response(JSON.stringify(SERIES_SLEDDER), { status: 200 })
       }
       return new Response(JSON.stringify({ detail: `unmocked ${url}` }), {
@@ -148,7 +148,7 @@ describe('flight list', () => {
 
 describe('flight detail', () => {
   it('renders the headline numbers for a thermic flight', async () => {
-    render(<FlightDetail flightId={4} onBack={() => {}} />)
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
     await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
     expect(screen.getByText('Airtime')).toBeTruthy()
     expect(screen.getByText('Achieved glide')).toBeTruthy()
@@ -156,26 +156,48 @@ describe('flight detail', () => {
   })
 
   it('shows the analysis caveats rather than hiding them', async () => {
-    render(<FlightDetail flightId={4} onBack={() => {}} />)
-    await waitFor(() => expect(screen.getByText(/read these first/i)).toBeTruthy())
-    const warnings = DETAIL.analysis.warnings
+    // The sledder carries a caveat (no circles, so no measurable wind).
+    const warnings = SLEDDER.analysis.warnings
     expect(warnings.length).toBeGreaterThan(0)
+
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText(/read these first/i)).toBeTruthy())
     expect(screen.getByText(warnings[0])).toBeTruthy()
   })
 
-  it('renders the barograph and the track map', async () => {
-    render(<FlightDetail flightId={4} onBack={() => {}} />)
+  it('shows no caveat box on a clean flight', async () => {
+    // A long flight with a real barometer and well-measured wind has
+    // nothing to warn about, and shouldn't manufacture something.
+    expect(DETAIL.analysis.warnings).toHaveLength(0)
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
+    expect(screen.queryByText(/read these first/i)).toBeNull()
+  })
+
+  it('renders the barograph', async () => {
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
     await waitFor(() =>
       expect(screen.getByText('Height against time')).toBeTruthy(),
     )
     await waitFor(() =>
       expect(screen.getByLabelText(/height against time/i)).toBeTruthy(),
     )
-    expect(screen.getByLabelText(/ground track coloured by climb rate/i)).toBeTruthy()
+  })
+
+  it('shows the track section, falling back gracefully without a map canvas', async () => {
+    // jsdom has no layout, so Leaflet cannot draw here. The point of this
+    // test is that the page survives that: either the map renders or its
+    // fallback does, and the surrounding numbers are untouched either way.
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Ground track')).toBeTruthy())
+    const map = screen.queryByLabelText(/ground track coloured by climb rate/i)
+    const fallback = screen.queryByText(/map could not be drawn/i)
+    expect(map ?? fallback).toBeTruthy()
+    expect(screen.getByText('Achieved glide')).toBeTruthy()
   })
 
   it('renders a sledder with no thermals and no worked lift', async () => {
-    render(<FlightDetail flightId={2} onBack={() => {}} />)
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
     await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
     // The sledder genuinely converted nothing.
     expect(SLEDDER.analysis.opportunities.summary.n_worked).toBe(0)
@@ -200,7 +222,7 @@ describe('flight detail', () => {
         return originalFetch(input)
       }),
     )
-    render(<FlightDetail flightId={4} onBack={() => {}} />)
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
     await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
     await waitFor(() =>
       expect(screen.getByText('Charts unavailable')).toBeTruthy(),
@@ -260,6 +282,43 @@ describe('barograph', () => {
     )
     expect(container.querySelectorAll('.band')).toHaveLength(0)
     expect(container.querySelector('.alt-line')).toBeTruthy()
+  })
+})
+
+// --- wind --------------------------------------------------------------
+
+describe('wind', () => {
+  it('names circle drift as the source when there were circles', async () => {
+    expect(DETAIL.analysis.wind.source).toBe('circle-drift')
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
+    )
+    expect(screen.getByText(/drift of \d+ circles/i)).toBeTruthy()
+    expect(screen.getByText('Confidence')).toBeTruthy()
+  })
+
+  it('says so plainly when there were no circles to measure from', async () => {
+    expect(SLEDDER.analysis.wind.source).toBe('whole-flight fit')
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
+    )
+    // The caveat box carries the explanation; the card says where the
+    // number came from, without repeating the same sentence.
+    expect(
+      screen.getByText(/no circles on this flight, so wind could not be measured/i),
+    ).toBeTruthy()
+    expect(screen.getByText(/assumes a constant airspeed/i)).toBeTruthy()
+  })
+
+  it('does not report a fitted airspeed', async () => {
+    // It was the wing's trim speed dressed up as a measurement.
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
+    )
+    expect(screen.queryByText(/fitted airspeed/i)).toBeNull()
   })
 })
 
@@ -361,7 +420,7 @@ describe('app shell', () => {
   })
 
   it('routes to a flight via the hash', async () => {
-    window.location.hash = '#/flights/4'
+    window.location.hash = `#/flights/${DETAIL.id}`
     render(<App />)
     await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
   })

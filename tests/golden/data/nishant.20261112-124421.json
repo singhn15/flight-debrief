@@ -1,4 +1,5 @@
 {
+  "altitude_source": "pressure",
   "date": "2026-11-12",
   "extension_codes": [
     "FXA",
@@ -1464,53 +1465,21 @@
   "source_file": "nishant.20261112-124421.igc",
   "trim_fell_back": false,
   "warnings": [
-    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
+    "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
   ],
   "wind": {
-    "circle_drift_max_kmh": 20.9166,
-    "circle_drift_min_kmh": 11.0124,
-    "circle_drifts": [
-      {
-        "drift_kmh": 20.9166,
-        "drift_toward_deg": 59.3458,
-        "duration_s": 22.0,
-        "start_utc": "06:59:54"
-      },
-      {
-        "drift_kmh": 19.0753,
-        "drift_toward_deg": 38.6677,
-        "duration_s": 28.0,
-        "start_utc": "07:00:22"
-      },
-      {
-        "drift_kmh": 12.3898,
-        "drift_toward_deg": 326.8067,
-        "duration_s": 33.0,
-        "start_utc": "07:02:06"
-      },
-      {
-        "drift_kmh": 14.1969,
-        "drift_toward_deg": 324.8374,
-        "duration_s": 30.0,
-        "start_utc": "07:02:45"
-      },
-      {
-        "drift_kmh": 11.0124,
-        "drift_toward_deg": 34.0498,
-        "duration_s": 43.0,
-        "start_utc": "07:03:20"
-      },
-      {
-        "drift_kmh": 16.6661,
-        "drift_toward_deg": 308.6244,
-        "duration_s": 40.0,
-        "start_utc": "07:17:23"
-      }
-    ],
+    "circle_drifts": [],
     "confidence": "low",
-    "fitted_airspeed_kmh": 34.6545,
+    "direction_agreement_deg": null,
+    "direction_consistency": null,
+    "fit_from_deg": 168.6901,
+    "fit_rms_ms": 1.6156,
+    "fit_speed_kmh": 7.3426,
     "from_deg": 168.6901,
-    "rms_ms": 1.6156,
-    "speed_kmh": 7.3426
+    "n_circles": 0,
+    "source": "whole-flight fit",
+    "speed_kmh": 7.3426,
+    "speed_p25_kmh": null,
+    "speed_p75_kmh": null
   }
 }

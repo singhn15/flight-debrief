@@ -232,24 +232,47 @@ def render_text(analysis: Analysis) -> str:
         f" vs {m.airtime_s / 60:.1f} min actual"
         f" (x{_fmt(m.airtime_vs_pure_glide_ratio, '%.2f')})"
     )
+    ratio = m.track_shape.spread_along_m / max(m.track_shape.spread_across_m, 1.0)
+    shape = (
+        "elongated -- went down a line"
+        if ratio > 2.5
+        else "roundish -- stayed local, circling"
+        if ratio < 1.6
+        else "between the two"
+    )
     add(
-        f"  track shape: axis {m.track_shape.axis_bearing_deg:.0f} deg,"
-        f" spread {m.track_shape.spread_along_m:.0f} m along"
-        f" x {m.track_shape.spread_across_m:.0f} m across"
+        f"  track shape: {m.track_shape.spread_along_m:.0f} m along axis"
+        f" {m.track_shape.axis_bearing_deg:.0f} deg x"
+        f" {m.track_shape.spread_across_m:.0f} m across  (ratio {ratio:.1f}, {shape})"
     )
 
     # --- wind ---
-    header("WIND (rough)")
-    add(
-        f"  fitted {w.speed_kmh:.1f} km/h from {w.from_deg:.0f} deg"
-        f"   airspeed {w.fitted_airspeed_kmh:.1f} km/h   rms {w.rms_ms:.2f} m/s"
-    )
-    if w.circle_drifts:
+    header("WIND")
+    if w.speed_kmh is None:
+        add("  not estimable from this flight")
+    else:
         add(
-            f"  circle-drift cross-check over {len(w.circle_drifts)} circles:"
-            f" {_fmt(w.circle_drift_min_kmh)} to {_fmt(w.circle_drift_max_kmh)} km/h"
+            f"  {w.speed_kmh:.0f} km/h from {w.from_deg:.0f} deg"
+            f"   ({w.confidence} confidence, from {w.source})"
         )
-    add(f"  confidence: {w.confidence}")
+        if w.n_circles == 1:
+            add("  from a single circle, so there is nothing to average")
+        elif w.speed_p25_kmh is not None:
+            add(
+                f"  middle half of {w.n_circles} circles:"
+                f" {w.speed_p25_kmh:.0f}-{w.speed_p75_kmh:.0f} km/h"
+                f"   directions agree {w.direction_consistency:.0%}"
+            )
+        if w.direction_agreement_deg is not None:
+            add(
+                f"  whole-flight fit says from {w.fit_from_deg:.0f} deg at"
+                f" {w.fit_speed_kmh:.0f} km/h"
+                f" -- {w.direction_agreement_deg:.0f} deg from the circles"
+            )
+            add(
+                "  (that fit assumes constant airspeed, which no pilot flies,"
+                " so it reads low on speed; direction is the part to trust)"
+            )
 
     # --- per-minute table ---
     if m.per_minute:

@@ -311,6 +311,13 @@ def delete_flight(conn: sqlite3.Connection, flight_id: int) -> bool:
 
 # Metrics worth watching across a season. Keys are column names; values are
 # how to present them.
+#
+# Every entry here has to be comparable between a 16-minute flight and a
+# 96-minute one. That rules out raw counts: `n_missed` was dropped because
+# it rises with airtime and thermal activity regardless of how well the
+# pilot flew, which made it read as a worsening trend when it was really
+# just measuring longer flights. `conversion_rate` is the same information
+# normalised, and stays.
 TREND_METRICS: dict[str, dict[str, str]] = {
     "airtime_s": {"label": "Airtime", "unit": "min", "better": "higher"},
     "max_alt_above_launch_m": {"label": "Height above launch", "unit": "m", "better": "higher"},
@@ -321,7 +328,6 @@ TREND_METRICS: dict[str, dict[str, str]] = {
     "baseline_sink_ms": {"label": "Neutral-glide sink", "unit": "m/s", "better": "higher"},
     "track_length_m": {"label": "Track length", "unit": "km", "better": "higher"},
     "alt_above_launch_3min_m": {"label": "Height vs launch at 3 min", "unit": "m", "better": "higher"},
-    "n_missed": {"label": "Missed lift encounters", "unit": "", "better": "lower"},
 }
 
 

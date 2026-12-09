@@ -201,19 +201,28 @@ export interface Opportunities {
 }
 
 export interface WindEstimate {
-  speed_kmh: number
-  from_deg: number
-  fitted_airspeed_kmh: number | null
-  rms_ms: number | null
+  /** Headline figures, from circle drift where there were circles. */
+  speed_kmh: number | null
+  from_deg: number | null
+  n_circles: number
+  source: 'circle-drift' | 'whole-flight fit' | 'none'
+  confidence: 'good' | 'moderate' | 'low'
+  /** Middle half of the per-circle estimates — the speed's uncertainty. */
+  speed_p25_kmh: number | null
+  speed_p75_kmh: number | null
+  /** How tightly per-circle directions agree: 0 random, 1 identical. */
+  direction_consistency: number | null
+  /** The independent whole-flight fit, for comparison only. */
+  fit_speed_kmh: number | null
+  fit_from_deg: number | null
+  fit_rms_ms: number | null
+  direction_agreement_deg: number | null
   circle_drifts: {
     start_utc: string
     duration_s: number
     drift_kmh: number
     drift_toward_deg: number
   }[]
-  circle_drift_min_kmh: number | null
-  circle_drift_max_kmh: number | null
-  confidence: string
 }
 
 export interface Analysis {
@@ -226,6 +235,9 @@ export interface Analysis {
   n_lines_skipped: number
   extension_codes: string[]
   has_barometer: boolean
+  /** Which altitude every vertical figure came from. Logs without a usable
+   *  pressure channel fall back to GPS height, which is noisier. */
+  altitude_source: 'pressure' | 'gnss'
   trim_fell_back: boolean
   warnings: string[]
   metrics: FlightMetrics

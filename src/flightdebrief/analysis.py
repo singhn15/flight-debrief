@@ -6,7 +6,7 @@ trend-store code all consume the exact same result object.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .config import Config
@@ -37,6 +37,8 @@ class Analysis:
     n_lines_skipped: int
     extension_codes: list[str]
     has_barometer: bool
+    # 'pressure' or 'gnss' -- which altitude every vertical figure came from.
+    altitude_source: str
     trim_fell_back: bool
     warnings: list[str]
 
@@ -53,17 +55,39 @@ class Analysis:
     trim: Trim
 
 
+def _choose_altitude_source(fixes: FixSeries) -> tuple[FixSeries, str]:
+    """Pick the altitude series everything vertical will be computed from.
+
+    Pressure altitude is preferred because it is smoother, but some logs
+    don't have it: a phone without a barometer (or one that didn't grant
+    the sensor) writes a constant, usually zero, while still claiming
+    `HFPRSVARIO:Internal` in the header. Taking that at face value produces
+    a flight with no altitude at all.
+
+    Where the pressure channel is unusable, GNSS altitude is substituted
+    into its place so the rest of the pipeline is unchanged, and the
+    substitution is reported so the figures can be read with the right
+    amount of trust. GPS altitude is noisier, which the two-stage vario
+    smoothing softens but does not remove.
+    """
+    if has_real_barometer(fixes):
+        return fixes, "pressure"
+    return replace(fixes, pressure_alt_m=fixes.gnss_alt_m.copy()), "gnss"
+
+
 def analyze(path: str | Path, config: Config | None = None) -> Analysis:
-    """Run the full Phase 1 pipeline over one IGC file."""
+    """Run the full analysis pipeline over one IGC file."""
     config = config or Config()
     flight = parse_igc(path)
+
+    fixes, altitude_source = _choose_altitude_source(flight.fixes)
 
     # Trim is detected on the full-file series, then every metric is
     # recomputed on the airborne slice so smoothing windows don't reach back
     # into ground time.
-    full_series = compute_series(flight.fixes, config)
+    full_series = compute_series(fixes, config)
     trim = detect_trim(full_series, config)
-    airborne = flight.fixes.slice(trim.launch_idx, trim.landing_idx)
+    airborne = fixes.slice(trim.launch_idx, trim.landing_idx)
     series = compute_series(airborne, config)
 
     metrics = compute_metrics(airborne, series, config)
@@ -74,11 +98,13 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
     wind = estimate_wind(airborne, series, segments.turns, config)
 
     warnings: list[str] = []
-    baro = has_real_barometer(airborne)
+    baro = altitude_source == "pressure"
     if not baro:
         warnings.append(
-            "Pressure altitude mirrors GPS altitude: this log has no real "
-            "barometer, so every vario-derived number here is unreliable."
+            "This log has no usable pressure altitude, so every height and "
+            "climb figure here comes from GPS altitude instead. GPS height "
+            "is noisier than a barometer, so treat the vario-derived numbers "
+            "(climb rates, lift encounters, glide ratio) as rough."
         )
     if trim.fell_back:
         warnings.append(
@@ -92,8 +118,13 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         )
     if wind.confidence == "low":
         warnings.append(
-            "Wind estimate is poorly constrained -- treat it as a hint, not "
-            "a measurement."
+            f"Wind is poorly constrained on this flight ({wind.n_circles} "
+            "circles to measure drift from) -- treat it as a hint, not a "
+            "measurement."
+            if wind.n_circles
+            else "No circles on this flight, so wind could not be measured "
+            "directly; the figure shown is an inference from the whole "
+            "flight and is unreliable."
         )
     if flight.n_lines_skipped:
         warnings.append(
@@ -110,6 +141,7 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         n_lines_skipped=flight.n_lines_skipped,
         extension_codes=[ext.code for ext in flight.extensions],
         has_barometer=baro,
+        altitude_source=altitude_source,
         trim_fell_back=trim.fell_back,
         warnings=warnings,
         metrics=metrics,

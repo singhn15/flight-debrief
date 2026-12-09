@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from flightdebrief.web import api as web_api  # noqa: E402
 
-from ..conftest import RAW_IGC  # noqa: E402
+from ..conftest import RAW_IGC, REAL_FLIGHTS  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -61,7 +61,7 @@ def empty_client(tmp_path, monkeypatch):
 def test_health_reports_the_environment(client):
     payload = client.get("/api/health").json()
     assert payload["status"] == "ok"
-    assert payload["flights"] == 5
+    assert payload["flights"] == len(REAL_FLIGHTS)
     assert "api.db" in payload["db"]
 
 
@@ -82,9 +82,9 @@ def test_config_exposes_the_thresholds(client):
 
 def test_import_is_idempotent(client):
     payload = client.post("/api/import").json()
-    assert len(payload["imported"]) == 5
+    assert len(payload["imported"]) == len(REAL_FLIGHTS)
     assert all(not row["created"] for row in payload["imported"])
-    assert len(client.get("/api/flights").json()) == 5
+    assert len(client.get("/api/flights").json()) == len(REAL_FLIGHTS)
 
 
 def test_import_of_a_missing_path_is_404(client):
@@ -242,7 +242,7 @@ def test_series_of_an_unknown_flight_is_404(client):
 def test_trends_carry_definitions_and_data(client):
     payload = client.get("/api/trends").json()
     assert payload["metrics"]["conversion_rate"]["label"] == "Lift converted"
-    assert len(payload["flights"]) == 5
+    assert len(payload["flights"]) == len(REAL_FLIGHTS)
     dates = [f["flight_date"] for f in payload["flights"]]
     assert dates == sorted(dates), "trends must be oldest first for charting"
 

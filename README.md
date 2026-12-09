@@ -78,7 +78,7 @@ lift_segment_min_duration_s = 12.0
 | Turns | every turn over 150°, split into those that gained and those that lost height, plus the share that gained (the progress marker) |
 | Thermals & glides | thermals cleared of the gain/duration gates, climb vs glide time, achieved glide ratio through real air |
 | Launch area | time spent near launch, height relative to launch at 3 minutes, actual airtime against a pure glide at the measured sink rate |
-| Wind | whole-flight grid-search fit plus a per-circle drift cross-check, reported with a confidence level |
+| Wind | measured from the drift of successive circles, with a whole-flight fit as an independent cross-check and a confidence level |
 | Lift opportunities | every encounter with rising air, split into lift that was worked and lift that was flown through, plus the share converted |
 
 Plus a per-minute table bucketed by minutes since takeoff.
@@ -111,6 +111,22 @@ smoother; GPS altitude is carried alongside for cross-check and the two are
 never mixed in one calculation. Pressure altitude here is ISA-referenced,
 not QNH, so relative figures (gain, vario, glide ratio) are trustworthy
 while absolute height above sea level is approximate.
+
+Some logs have no usable pressure channel at all — a phone without a
+barometer writes a constant zero while still claiming `HFPRSVARIO:Internal`
+in the header. Those fall back to GPS altitude, which is noisier, and say
+so in the report rather than showing a flight with no altitude.
+
+**Wind comes from circle drift.** While circling, the pilot and the thermal
+move downwind together, so the movement of the circle's centre is the wind.
+Accuracy depends on measuring that over *whole* circles: comparing the two
+halves of one circle measures the circle's own geometry instead, since two
+opposing semicircle centroids sit about 1.27 radii apart whatever the wind
+is doing — enough to invent 19 km/h out of still air. Successive full-circle
+centres are differenced instead, which recovers an injected wind to within
+0.1 km/h in tests and reads zero in calm. The whole-flight airspeed fit is
+kept only as a cross-check; its constant-airspeed assumption makes it read
+about 2 km/h high.
 
 **Extensions are read from the file.** The I record declares which columns
 hold fix accuracy, ground speed and heading. Those columns are parsed from
@@ -171,8 +187,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 222 tests
-cd frontend && npm test            # frontend: 29 tests
+uv run pytest                      # Python: 321 tests
+cd frontend && npm test            # frontend: 34 tests
 ```
 
 Three layers. Unit tests check each stage against synthetic data with known
@@ -213,13 +229,19 @@ Done: parsing and detection, single-flight metrics, worked/missed lift,
 SQLite persistence, the JSON API, and the web app with barograph, track map
 and trends.
 
+Also added: a topographic base map with contour lines (plus street and
+satellite layers) and a fullscreen control.
+
 Still to come:
 
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).
-- **Per-circle wind fit** with a real uncertainty, replacing the
-  whole-flight grid search.
+- **Per-circle wind fit by least squares** — the current method differences
+  successive circle centres, which is unbiased but needs two full circles in
+  one turn run, so 8 of 28 flights yield nothing. Fitting centre + drift +
+  rotation to a single circle would recover wind from one turn, with a real
+  uncertainty.
 
 - **Calm-air polar** — a `polar` command that extracts real sink-vs-speed
   points from a dedicated smooth-air glide test. Ozone publishes no polar

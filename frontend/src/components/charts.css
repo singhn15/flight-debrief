@@ -156,6 +156,33 @@
   z-index: 0;
 }
 
+/* The map fills the screen; Leaflet is told to re-measure after the swap. */
+.map.map-fullscreen {
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+}
+
+/* Leaflet's own :fullscreen rule would otherwise leave the canvas at its
+   inline height inside a full-viewport element. */
+.map:fullscreen {
+  height: 100%;
+  width: 100%;
+}
+
+.fd-fullscreen a {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: #333;
+}
+
+.fd-fullscreen a:hover {
+  color: #000;
+}
+
 .map-fallback {
   display: flex;
   align-items: center;

@@ -99,6 +99,9 @@ def test_analysis_is_physically_plausible(flight_path: Path):
     assert 5 * 60 < m.airtime_s < 4 * 3600, "implausible airtime"
     assert 400 < m.landing_alt_m < 3000, "implausible landing altitude"
     assert 400 < m.launch_alt_m < 4000, "implausible launch altitude"
+    # Some logs have no usable pressure channel and fall back to GPS
+    # altitude; either way there has to be real altitude data.
+    assert analysis.altitude_source in {"pressure", "gnss"}
     assert m.max_alt_m >= m.launch_alt_m
     assert m.min_alt_m <= m.landing_alt_m
     assert 0 < m.avg_speed_kmh < 80, "implausible average ground speed"
@@ -115,7 +118,6 @@ def test_analysis_is_physically_plausible(flight_path: Path):
         # below that, and anything above ~12 would mean a measurement bug.
         assert 3 < ratio < 12, f"implausible glide ratio {ratio}"
 
-    assert analysis.has_barometer, "these logs all have a real barometer"
     assert not analysis.trim_fell_back
 
 

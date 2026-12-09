@@ -1,4 +1,5 @@
 {
+  "altitude_source": "pressure",
   "date": "2026-11-15",
   "extension_codes": [
     "FXA",
@@ -662,59 +663,28 @@
   "source_file": "nishant.20261115-122016.igc",
   "trim_fell_back": false,
   "warnings": [
-    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
+    "Wind is poorly constrained on this flight (1 circles to measure drift from) -- treat it as a hint, not a measurement."
   ],
   "wind": {
-    "circle_drift_max_kmh": 21.8863,
-    "circle_drift_min_kmh": 4.6626,
     "circle_drifts": [
       {
-        "drift_kmh": 7.5711,
-        "drift_toward_deg": 302.7748,
-        "duration_s": 22.0,
-        "start_utc": "06:38:34"
-      },
-      {
-        "drift_kmh": 6.7383,
-        "drift_toward_deg": 281.0637,
-        "duration_s": 22.0,
-        "start_utc": "06:38:58"
-      },
-      {
-        "drift_kmh": 8.3672,
-        "drift_toward_deg": 117.7249,
-        "duration_s": 28.0,
-        "start_utc": "06:40:55"
-      },
-      {
-        "drift_kmh": 12.1478,
-        "drift_toward_deg": 28.3899,
-        "duration_s": 26.0,
-        "start_utc": "06:41:34"
-      },
-      {
-        "drift_kmh": 7.6827,
-        "drift_toward_deg": 292.1129,
-        "duration_s": 35.0,
-        "start_utc": "06:42:36"
-      },
-      {
-        "drift_kmh": 4.6626,
-        "drift_toward_deg": 311.5189,
-        "duration_s": 41.0,
-        "start_utc": "06:46:12"
-      },
-      {
-        "drift_kmh": 21.8863,
-        "drift_toward_deg": 268.7845,
-        "duration_s": 24.0,
-        "start_utc": "06:50:11"
+        "drift_kmh": 5.1728,
+        "drift_toward_deg": 315.35,
+        "duration_s": 19.0,
+        "start_utc": "06:46:21"
       }
     ],
     "confidence": "low",
-    "fitted_airspeed_kmh": 33.8359,
-    "from_deg": 154.9831,
-    "rms_ms": 1.3819,
-    "speed_kmh": 5.9591
+    "direction_agreement_deg": 19.6331,
+    "direction_consistency": 1.0,
+    "fit_from_deg": 154.9831,
+    "fit_rms_ms": 1.3819,
+    "fit_speed_kmh": 5.9591,
+    "from_deg": 135.35,
+    "n_circles": 1,
+    "source": "circle-drift",
+    "speed_kmh": 5.1728,
+    "speed_p25_kmh": 5.1728,
+    "speed_p75_kmh": 5.1728
   }
 }

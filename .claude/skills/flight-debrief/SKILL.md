@@ -69,10 +69,17 @@ Then, briefly:
 
 **Caveats.** Surface anything in the top-level `warnings` array verbatim in
 substance — they exist because a precise-looking number would otherwise
-mislead. In particular never present `wind` as measured: report
-`wind.speed_kmh`/`from_deg` only alongside `wind.confidence`, and when
-confidence is low say the circle-drift cross-check spread
-(`circle_drift_min_kmh` to `circle_drift_max_kmh`) disagrees with the fit.
+mislead.
+
+For wind, always pair `wind.speed_kmh`/`from_deg` with `wind.confidence` and
+`wind.source`. `circle-drift` means it was measured from the drift of
+`n_circles` circles; `whole-flight fit` means there were no circles and the
+figure is an inference worth little. On a `low` confidence flight say so
+rather than quoting the number flatly.
+
+If `altitude_source` is `gnss`, the log had no usable barometer and every
+height and climb figure came from GPS altitude. Say that before quoting any
+vario-derived number from that flight.
 
 ## Honesty rules
 

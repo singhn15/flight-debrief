@@ -1,4 +1,5 @@
 {
+  "altitude_source": "pressure",
   "date": "2026-11-13",
   "extension_codes": [
     "FXA",
@@ -3897,282 +3898,123 @@
   },
   "source_file": "nishant.20261113-125046.igc",
   "trim_fell_back": false,
-  "warnings": [
-    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
-  ],
+  "warnings": [],
   "wind": {
-    "circle_drift_max_kmh": 27.8193,
-    "circle_drift_min_kmh": 2.4426,
     "circle_drifts": [
       {
-        "drift_kmh": 7.6214,
-        "drift_toward_deg": 355.3398,
-        "duration_s": 68.0,
-        "start_utc": "07:08:30"
-      },
-      {
-        "drift_kmh": 21.3409,
-        "drift_toward_deg": 334.96,
-        "duration_s": 31.0,
-        "start_utc": "07:13:42"
-      },
-      {
-        "drift_kmh": 26.2034,
-        "drift_toward_deg": 322.4415,
-        "duration_s": 32.0,
-        "start_utc": "07:14:40"
-      },
-      {
-        "drift_kmh": 15.733,
-        "drift_toward_deg": 326.8756,
-        "duration_s": 32.0,
-        "start_utc": "07:19:14"
-      },
-      {
-        "drift_kmh": 27.8193,
-        "drift_toward_deg": 325.6269,
-        "duration_s": 25.0,
-        "start_utc": "07:19:51"
-      },
-      {
-        "drift_kmh": 5.993,
-        "drift_toward_deg": 314.572,
-        "duration_s": 37.0,
-        "start_utc": "07:20:57"
-      },
-      {
-        "drift_kmh": 7.6801,
-        "drift_toward_deg": 356.3768,
-        "duration_s": 33.0,
-        "start_utc": "07:22:45"
-      },
-      {
-        "drift_kmh": 21.6217,
-        "drift_toward_deg": 297.1805,
-        "duration_s": 27.0,
-        "start_utc": "07:23:20"
-      },
-      {
-        "drift_kmh": 20.3965,
-        "drift_toward_deg": 333.3598,
-        "duration_s": 28.0,
-        "start_utc": "07:30:18"
-      },
-      {
-        "drift_kmh": 19.9928,
-        "drift_toward_deg": 316.8908,
-        "duration_s": 37.0,
-        "start_utc": "07:33:46"
-      },
-      {
-        "drift_kmh": 16.9263,
-        "drift_toward_deg": 309.9558,
-        "duration_s": 29.0,
-        "start_utc": "07:38:33"
-      },
-      {
-        "drift_kmh": 16.5629,
-        "drift_toward_deg": 321.2384,
-        "duration_s": 30.0,
-        "start_utc": "07:40:55"
-      },
-      {
-        "drift_kmh": 22.8005,
-        "drift_toward_deg": 43.3358,
-        "duration_s": 28.0,
-        "start_utc": "07:43:12"
-      },
-      {
-        "drift_kmh": 24.0481,
-        "drift_toward_deg": 336.5687,
-        "duration_s": 34.0,
-        "start_utc": "07:43:59"
-      },
-      {
-        "drift_kmh": 20.8921,
-        "drift_toward_deg": 338.6237,
-        "duration_s": 24.0,
-        "start_utc": "07:48:57"
-      },
-      {
-        "drift_kmh": 23.3236,
-        "drift_toward_deg": 329.8847,
+        "drift_kmh": 9.3767,
+        "drift_toward_deg": 1.2239,
         "duration_s": 26.0,
-        "start_utc": "07:49:48"
+        "start_utc": "07:08:44"
       },
       {
-        "drift_kmh": 23.9501,
-        "drift_toward_deg": 329.7636,
-        "duration_s": 29.0,
-        "start_utc": "07:51:16"
+        "drift_kmh": 8.8151,
+        "drift_toward_deg": 343.6866,
+        "duration_s": 22.5,
+        "start_utc": "08:02:11"
       },
       {
-        "drift_kmh": 27.1204,
-        "drift_toward_deg": 339.7953,
-        "duration_s": 27.0,
-        "start_utc": "07:51:56"
-      },
-      {
-        "drift_kmh": 22.7036,
-        "drift_toward_deg": 339.101,
-        "duration_s": 28.0,
-        "start_utc": "07:53:58"
-      },
-      {
-        "drift_kmh": 21.9601,
-        "drift_toward_deg": 326.0245,
-        "duration_s": 27.0,
-        "start_utc": "07:54:33"
-      },
-      {
-        "drift_kmh": 21.1082,
-        "drift_toward_deg": 342.9583,
-        "duration_s": 25.0,
-        "start_utc": "07:56:23"
-      },
-      {
-        "drift_kmh": 20.738,
-        "drift_toward_deg": 306.7264,
-        "duration_s": 19.0,
-        "start_utc": "08:00:49"
-      },
-      {
-        "drift_kmh": 8.0546,
-        "drift_toward_deg": 337.991,
-        "duration_s": 62.0,
-        "start_utc": "08:02:00"
-      },
-      {
-        "drift_kmh": 10.1879,
-        "drift_toward_deg": 345.2855,
-        "duration_s": 52.0,
-        "start_utc": "08:03:05"
-      },
-      {
-        "drift_kmh": 21.0871,
-        "drift_toward_deg": 354.1436,
+        "drift_kmh": 10.3623,
+        "drift_toward_deg": 350.3102,
         "duration_s": 22.0,
-        "start_utc": "08:05:58"
+        "start_utc": "08:03:16"
       },
       {
-        "drift_kmh": 22.8931,
-        "drift_toward_deg": 353.0647,
-        "duration_s": 21.0,
-        "start_utc": "08:06:37"
-      },
-      {
-        "drift_kmh": 18.0233,
-        "drift_toward_deg": 350.975,
-        "duration_s": 27.0,
-        "start_utc": "08:07:06"
-      },
-      {
-        "drift_kmh": 9.3911,
-        "drift_toward_deg": 22.7107,
-        "duration_s": 48.0,
-        "start_utc": "08:11:09"
-      },
-      {
-        "drift_kmh": 6.8626,
-        "drift_toward_deg": 10.9309,
-        "duration_s": 48.0,
-        "start_utc": "08:12:14"
-      },
-      {
-        "drift_kmh": 18.279,
-        "drift_toward_deg": 334.7102,
-        "duration_s": 30.0,
-        "start_utc": "08:13:05"
-      },
-      {
-        "drift_kmh": 15.8759,
-        "drift_toward_deg": 322.5945,
-        "duration_s": 27.0,
-        "start_utc": "08:14:30"
-      },
-      {
-        "drift_kmh": 2.4426,
-        "drift_toward_deg": 64.9374,
-        "duration_s": 80.0,
-        "start_utc": "08:15:18"
-      },
-      {
-        "drift_kmh": 9.1208,
-        "drift_toward_deg": 279.7797,
-        "duration_s": 38.0,
-        "start_utc": "08:17:19"
-      },
-      {
-        "drift_kmh": 7.2745,
-        "drift_toward_deg": 355.6252,
-        "duration_s": 115.0,
-        "start_utc": "08:18:57"
-      },
-      {
-        "drift_kmh": 14.9396,
-        "drift_toward_deg": 9.0308,
-        "duration_s": 33.0,
-        "start_utc": "08:20:55"
-      },
-      {
-        "drift_kmh": 18.8954,
-        "drift_toward_deg": 1.1657,
-        "duration_s": 27.0,
-        "start_utc": "08:21:37"
-      },
-      {
-        "drift_kmh": 17.9504,
-        "drift_toward_deg": 11.1107,
-        "duration_s": 30.0,
-        "start_utc": "08:22:06"
-      },
-      {
-        "drift_kmh": 9.6909,
-        "drift_toward_deg": 333.6858,
-        "duration_s": 195.0,
-        "start_utc": "08:23:00"
-      },
-      {
-        "drift_kmh": 3.7611,
-        "drift_toward_deg": 347.7054,
-        "duration_s": 51.0,
-        "start_utc": "08:27:42"
-      },
-      {
-        "drift_kmh": 20.5936,
-        "drift_toward_deg": 308.1753,
+        "drift_kmh": 8.3232,
+        "drift_toward_deg": 20.8692,
         "duration_s": 23.0,
-        "start_utc": "08:30:04"
+        "start_utc": "08:11:21"
       },
       {
-        "drift_kmh": 12.5053,
-        "drift_toward_deg": 12.9763,
+        "drift_kmh": 6.873,
+        "drift_toward_deg": 7.4224,
+        "duration_s": 20.0,
+        "start_utc": "08:12:24"
+      },
+      {
+        "drift_kmh": 7.1299,
+        "drift_toward_deg": 77.9872,
+        "duration_s": 24.5,
+        "start_utc": "08:15:30"
+      },
+      {
+        "drift_kmh": 0.9913,
+        "drift_toward_deg": 63.2974,
+        "duration_s": 27.5,
+        "start_utc": "08:15:54"
+      },
+      {
+        "drift_kmh": 6.6702,
+        "drift_toward_deg": 8.1992,
+        "duration_s": 28.5,
+        "start_utc": "08:19:11"
+      },
+      {
+        "drift_kmh": 7.4817,
+        "drift_toward_deg": 343.372,
+        "duration_s": 27.0,
+        "start_utc": "08:19:39"
+      },
+      {
+        "drift_kmh": 7.4697,
+        "drift_toward_deg": 357.55,
+        "duration_s": 26.5,
+        "start_utc": "08:20:06"
+      },
+      {
+        "drift_kmh": 11.0539,
+        "drift_toward_deg": 336.7038,
         "duration_s": 22.0,
-        "start_utc": "08:32:27"
+        "start_utc": "08:23:10"
       },
       {
-        "drift_kmh": 11.3017,
-        "drift_toward_deg": 318.3201,
-        "duration_s": 32.0,
-        "start_utc": "08:33:12"
+        "drift_kmh": 6.5179,
+        "drift_toward_deg": 341.6276,
+        "duration_s": 26.0,
+        "start_utc": "08:23:32"
       },
       {
-        "drift_kmh": 20.481,
-        "drift_toward_deg": 305.5942,
-        "duration_s": 29.0,
-        "start_utc": "08:33:46"
+        "drift_kmh": 10.0137,
+        "drift_toward_deg": 355.7193,
+        "duration_s": 28.5,
+        "start_utc": "08:23:58"
       },
       {
-        "drift_kmh": 13.0475,
-        "drift_toward_deg": 9.546,
-        "duration_s": 22.0,
-        "start_utc": "08:37:55"
+        "drift_kmh": 10.4769,
+        "drift_toward_deg": 332.5667,
+        "duration_s": 26.5,
+        "start_utc": "08:24:26"
+      },
+      {
+        "drift_kmh": 11.418,
+        "drift_toward_deg": 322.5982,
+        "duration_s": 25.5,
+        "start_utc": "08:24:53"
+      },
+      {
+        "drift_kmh": 9.5372,
+        "drift_toward_deg": 320.0203,
+        "duration_s": 24.5,
+        "start_utc": "08:25:18"
+      },
+      {
+        "drift_kmh": 2.9436,
+        "drift_toward_deg": 333.561,
+        "duration_s": 24.0,
+        "start_utc": "08:27:55"
       }
     ],
-    "confidence": "low",
-    "fitted_airspeed_kmh": 33.5187,
-    "from_deg": 163.8108,
-    "rms_ms": 1.4138,
-    "speed_kmh": 11.6208
+    "confidence": "good",
+    "direction_agreement_deg": 6.6727,
+    "direction_consistency": 0.9016,
+    "fit_from_deg": 163.8108,
+    "fit_rms_ms": 1.4138,
+    "fit_speed_kmh": 11.6208,
+    "from_deg": 170.4835,
+    "n_circles": 17,
+    "source": "circle-drift",
+    "speed_kmh": 8.3232,
+    "speed_p25_kmh": 6.873,
+    "speed_p75_kmh": 10.0137
   }
 }

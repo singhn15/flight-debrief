@@ -294,31 +294,45 @@ export function FlightDetail({
       <Card
         title="Wind"
         subtitle={
-          wind.confidence === 'low'
-            ? 'Poorly constrained on this flight — a hint, not a measurement.'
-            : 'Fitted from the whole flight and cross-checked against circle drift.'
+          wind.source === 'circle-drift'
+            ? `Measured from the drift of ${wind.n_circles} circle${wind.n_circles === 1 ? '' : 's'} — while circling, you and the thermal move downwind together, so that drift is the wind.`
+            : 'Inferred from the whole flight, which assumes a constant airspeed no pilot actually flies. See the caveat above.'
         }
       >
         <StatGrid>
           <Stat
-            label="Fitted wind"
+            label="Wind"
             value={speed(wind.speed_kmh)}
-            hint={`from ${degrees(wind.from_deg)} (${compass(wind.from_deg)})`}
+            hint={
+              wind.from_deg !== null
+                ? `from ${degrees(wind.from_deg)} (${compass(wind.from_deg)})`
+                : undefined
+            }
             tone={wind.confidence === 'low' ? 'warn' : 'neutral'}
           />
           <Stat
             label="Confidence"
             value={wind.confidence}
             hint={
-              wind.circle_drift_min_kmh !== null
-                ? `circles gave ${speed(wind.circle_drift_min_kmh)}–${speed(wind.circle_drift_max_kmh)}`
-                : 'no circles to cross-check'
+              wind.direction_consistency !== null && wind.n_circles > 1
+                ? `circle directions agree ${percent(wind.direction_consistency)}`
+                : 'too few circles to cross-check'
             }
           />
-          <Stat
-            label="Fitted airspeed"
-            value={speed(wind.fitted_airspeed_kmh)}
-          />
+          {wind.speed_p25_kmh !== null && wind.n_circles > 1 && (
+            <Stat
+              label="Middle half of circles"
+              value={`${wind.speed_p25_kmh.toFixed(0)}–${wind.speed_p75_kmh?.toFixed(0)}`}
+              hint="km/h — the spread between circles"
+            />
+          )}
+          {wind.direction_agreement_deg !== null && (
+            <Stat
+              label="Cross-check"
+              value={degrees(wind.direction_agreement_deg)}
+              hint={`apart from the whole-flight fit (${speed(wind.fit_speed_kmh)} from ${degrees(wind.fit_from_deg)}), which reads low on speed`}
+            />
+          )}
         </StatGrid>
       </Card>
 
@@ -334,8 +348,11 @@ export function FlightDetail({
           />
           <Stat
             label="Track shape"
-            value={`${metres(m.track_shape.spread_along_m)} × ${metres(m.track_shape.spread_across_m)}`}
-            hint={`axis ${degrees(m.track_shape.axis_bearing_deg)} — long and narrow is a ridge beat`}
+            value={trackShapeLabel(
+              m.track_shape.spread_along_m,
+              m.track_shape.spread_across_m,
+            )}
+            hint={`${metres(m.track_shape.spread_along_m)} along axis ${degrees(m.track_shape.axis_bearing_deg)} × ${metres(m.track_shape.spread_across_m)} across`}
           />
         </StatGrid>
       </Card>
@@ -369,4 +386,14 @@ export function FlightDetail({
       )}
     </>
   )
+}
+
+/** How the ground track is shaped: elongated means the flight went down a
+ *  line, roundish means it stayed local and circled. On this pilot's logs
+ *  the three longest flights are the three roundest. */
+function trackShapeLabel(alongM: number, acrossM: number): string {
+  const ratio = alongM / Math.max(acrossM, 1)
+  if (ratio > 2.5) return 'Went down a line'
+  if (ratio < 1.6) return 'Stayed local'
+  return 'Between the two'
 }

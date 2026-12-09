@@ -1,4 +1,5 @@
 {
+  "altitude_source": "pressure",
   "date": "2026-11-11",
   "extension_codes": [
     "FXA",
@@ -351,23 +352,21 @@
   "source_file": "nishant.20261111-121235.igc",
   "trim_fell_back": false,
   "warnings": [
-    "Wind estimate is poorly constrained -- treat it as a hint, not a measurement."
+    "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
   ],
   "wind": {
-    "circle_drift_max_kmh": 17.4355,
-    "circle_drift_min_kmh": 17.4355,
-    "circle_drifts": [
-      {
-        "drift_kmh": 17.4355,
-        "drift_toward_deg": 357.7076,
-        "duration_s": 18.0,
-        "start_utc": "06:35:46"
-      }
-    ],
+    "circle_drifts": [],
     "confidence": "low",
-    "fitted_airspeed_kmh": 34.6022,
+    "direction_agreement_deg": null,
+    "direction_consistency": null,
+    "fit_from_deg": 119.7449,
+    "fit_rms_ms": 1.0961,
+    "fit_speed_kmh": 2.9024,
     "from_deg": 119.7449,
-    "rms_ms": 1.0961,
-    "speed_kmh": 2.9024
+    "n_circles": 0,
+    "source": "whole-flight fit",
+    "speed_kmh": 2.9024,
+    "speed_p25_kmh": null,
+    "speed_p75_kmh": null
   }
 }
