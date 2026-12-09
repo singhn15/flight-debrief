@@ -9,7 +9,7 @@
  * 11 Nov sledder which has zero worked lift, zero turns that gained, and no
  * thermals at all. The sledder is where the "no data" paths get exercised.
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App'
@@ -455,6 +455,41 @@ describe('trends', () => {
     expect(screen.getAllByText(/no clear trend/).length).toBeGreaterThan(3)
   })
 
+  it('offers range and grouping controls', async () => {
+    render(<Trends />)
+    await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
+    expect(screen.getByRole('group', { name: /range/i })).toBeTruthy()
+    expect(screen.getByRole('group', { name: /group by/i })).toBeTruthy()
+    for (const label of ['All time', '30 days', '90 days', 'Custom']) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy()
+    }
+    for (const label of ['Per flight', 'Weekly', 'Monthly']) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy()
+    }
+  })
+
+  it('shows date inputs only for a custom range', async () => {
+    render(<Trends />)
+    await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
+    expect(screen.queryByLabelText('From date')).toBeNull()
+    screen.getByRole('button', { name: 'Custom' }).click()
+    await waitFor(() => expect(screen.getByLabelText('From date')).toBeTruthy())
+    expect(screen.getByLabelText('To date')).toBeTruthy()
+  })
+
+  it('groups into fewer, averaged buckets', async () => {
+    const { container } = render(<Trends />)
+    await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
+    const perFlightBars = container.querySelectorAll('.trend-chart rect').length
+
+    screen.getByRole('button', { name: 'Monthly' }).click()
+    await waitFor(() =>
+      expect(screen.getByText(/averages the flights in that month/i)).toBeTruthy(),
+    )
+    const monthlyBars = container.querySelectorAll('.trend-chart rect').length
+    expect(monthlyBars).toBeLessThan(perFlightBars)
+  })
+
   it('offers a table view of the same numbers', async () => {
     render(<Trends />)
     await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
@@ -468,6 +503,41 @@ describe('trends', () => {
     await waitFor(() =>
       expect(screen.getByText('Nothing to trend yet')).toBeTruthy(),
     )
+  })
+
+  it('says so when a range excludes every flight', async () => {
+    render(<Trends />)
+    await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
+    screen.getByRole('button', { name: 'Custom' }).click()
+    const from = (await screen.findByLabelText('From date')) as HTMLInputElement
+    // A window after every stored flight.
+    fireEvent.change(from, { target: { value: '2099-01-01' } })
+    await waitFor(() =>
+      expect(screen.getByText(/no flights fall in this range/i)).toBeTruthy(),
+    )
+  })
+
+  it('reads a point under the cursor instead of being stuck on the latest', async () => {
+    // The chart was inert: every facet showed the most recent flight and
+    // hovering did nothing, which made the rest of the bars unreadable.
+    const { container } = render(<Trends />)
+    await waitFor(() => expect(screen.getByText('Across flights')).toBeTruthy())
+
+    const chart = container.querySelector('.trend-chart') as SVGSVGElement
+    expect(chart).toBeTruthy()
+    // jsdom has no layout, so the chart reports zero width and the hover
+    // maths cannot run; give it a box to measure against.
+    chart.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 240, height: 46, right: 240, bottom: 46, x: 0, y: 0, toJSON: () => {} }) as DOMRect
+
+    const before = container.querySelector('.trend-note')?.textContent ?? ''
+    fireEvent.pointerMove(chart, { clientX: 12, clientY: 20 })
+    await waitFor(() => {
+      const after = container.querySelector('.trend-note')?.textContent ?? ''
+      expect(after).not.toBe(before)
+    })
+    // Hovering one facet highlights the same point in all of them.
+    expect(container.querySelectorAll('.trend-hover-band').length).toBeGreaterThan(1)
   })
 })
 

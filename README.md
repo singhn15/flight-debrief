@@ -142,6 +142,14 @@ course) was never confirmed. Both raw fields are still parsed and kept.
 gaps appear — so every rate divides by actual elapsed time, and time-in-band
 shares are weighted by duration rather than counting fixes.
 
+**A trend has to beat its own uncertainty.** The direction label on each
+trend chart comes from a t-test: the least-squares slope against its own
+standard error, at 95%. Comparing the slope against the spread of the
+values — the obvious first approach — is far too easy to clear when there
+are few points, and happily called three monthly averages "improving". With
+one degree of freedom the bar is t = 12.7, so three points establish
+nothing, which is the honest answer.
+
 **Measured, not assumed.** The neutral-glide sink rate is the median vario
 over straight-flight samples in that flight, replacing an assumed 1.1 m/s
 still-air sink. It reflects this wing, this loading and this pilot — but
@@ -187,8 +195,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 321 tests
-cd frontend && npm test            # frontend: 34 tests
+uv run pytest                      # Python: 324 tests
+cd frontend && npm test            # frontend: 70 tests
 ```
 
 ### Looking at the frontend

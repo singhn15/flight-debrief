@@ -203,36 +203,70 @@ def cmd_trends(args) -> int:
         print(f"  {label:<32}{rendered}   {_trend_direction(shown, meta['better'])}")
 
     print(
-        "\n  A direction is shown only where the change across flights is larger"
-        f"\n  than the scatter between them. With {len(flights)} flights, most of"
-        " what you see\n  here is the weather rather than the flying."
+        "\n  A direction is shown only where the slope is larger than its own"
+        "\n  uncertainty (a t-test at 95%). Most of what varies between flights"
+        "\n  is the weather, so most metrics will read as no clear trend."
     )
     return 0
 
 
+# Two-sided 95% critical values of Student's t, by degrees of freedom.
+# The small-sample end is the part that matters: three monthly averages
+# leave one degree of freedom and a bar of t = 12.7, which almost nothing
+# clears. That is correct -- three points cannot establish a trend, however
+# neatly they line up.
+_T_CRITICAL = {
+    1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36,
+    8: 2.31, 9: 2.26, 10: 2.23, 12: 2.18, 15: 2.13, 20: 2.09, 25: 2.06,
+    30: 2.04, 40: 2.02, 60: 2.00,
+}
+
+
+def _critical_t(df: int) -> float:
+    if df in _T_CRITICAL:
+        return _T_CRITICAL[df]
+    larger = [k for k in sorted(_T_CRITICAL) if k > df]
+    return _T_CRITICAL[larger[0]] if larger else 1.96
+
+
 def _trend_direction(values: list[float], better: str) -> str:
-    """Describe a trend only when it stands out from the noise.
+    """Describe a trend only when the slope is distinguishable from noise.
 
-    A least-squares slope across all flights, compared against the spread
-    between them. On a handful of flights almost nothing clears that bar,
-    and saying so is more useful than labelling every metric as improving
-    or declining off two endpoints.
+    Compares the least-squares slope against its own standard error -- a
+    t-test -- rather than against the spread of the values. Comparing
+    against the spread is too easy to clear when there are few points: on
+    three monthly averages almost any data reads as "improving", which is
+    exactly the flattering nonsense this tool should not produce.
     """
-    if len(values) < 3:
-        return ""
-
     import numpy as np
 
-    x = np.arange(len(values), dtype=float)
-    y = np.asarray(values, dtype=float)
-    slope = float(np.polyfit(x, y, 1)[0])
-    total_change = slope * (len(values) - 1)
-    scatter = float(np.std(y))
+    n = len(values)
+    if n < 3:
+        return "too few points"
 
-    if scatter == 0 or abs(total_change) < scatter:
+    x = np.arange(n, dtype=float)
+    y = np.asarray(values, dtype=float)
+    sxx = float(np.sum((x - x.mean()) ** 2))
+    if sxx == 0:
         return "no clear trend"
-    improving = (total_change > 0) == (better == "higher")
-    arrow = "↑" if total_change > 0 else "↓"
+
+    slope = float(np.sum((x - x.mean()) * (y - y.mean())) / sxx)
+    residuals = y - (y.mean() + slope * (x - x.mean()))
+    sse = float(np.sum(residuals**2))
+
+    if sse == 0:
+        # A perfect fit: as certain as the data allows, and no division by
+        # zero to do.
+        significant = slope != 0
+    else:
+        t = slope / float(np.sqrt(sse / (n - 2) / sxx))
+        significant = abs(t) >= _critical_t(n - 2)
+
+    if not significant:
+        return "not enough flights yet" if n < 6 else "no clear trend"
+
+    improving = (slope > 0) == (better == "higher")
+    arrow = "↑" if slope > 0 else "↓"
     return f"{arrow} {'improving' if improving else 'declining'}"
 
 

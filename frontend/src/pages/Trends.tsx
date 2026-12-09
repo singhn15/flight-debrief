@@ -5,25 +5,33 @@
  * on uneven dates, and a line between them would imply a continuous
  * quantity that was never measured in between.
  *
- * The honest-direction rule matches the CLI: a direction is shown only when
- * the least-squares change across flights exceeds the scatter between them.
- * On a handful of flights almost nothing clears that bar.
+ * Hovering any chart highlights the same point in all of them, which is
+ * the whole reason to show small multiples rather than nine separate
+ * charts: the question is always "what else was true that day".
+ *
+ * Grouping by week or month averages within each bucket. That is the
+ * useful move on this data — a single flight is mostly weather, and the
+ * mean over a week starts to show the flying.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   api,
   errorMessage,
   type TrendMetric,
   type Trends as TrendsData,
 } from '../api'
+import { Card, DataTable, Empty, ErrorNote, Spinner } from '../components/ui'
 import {
-  Card,
-  DataTable,
-  Empty,
-  ErrorNote,
-  Spinner,
-} from '../components/ui'
-import { shortDate } from '../format'
+  GROUPS,
+  RANGES,
+  type Bucket,
+  type GroupKey,
+  type RangeKey,
+  filterByRange,
+  groupFlights,
+  trendDirection,
+} from '../trends'
 import '../components/charts.css'
 
 /** Unit -> how to convert the stored SI value and label it. Precision is
@@ -42,42 +50,42 @@ function scaleFor(meta: TrendMetric) {
   return { ...base, digits: meta.digits ?? 1 }
 }
 
-/** Least-squares change across the series, compared against its scatter. */
-function trendDirection(
-  values: number[],
-  better: 'higher' | 'lower',
-): { text: string; tone: 'good' | 'bad' | 'flat' } {
-  if (values.length < 3) return { text: 'too few flights', tone: 'flat' }
+/** Read the view's settings out of the hash, so a particular slice of the
+ *  logbook can be linked to — and so a screenshot can be taken of one. */
+function paramsFromHash(): URLSearchParams {
+  return new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+}
 
-  const n = values.length
-  const meanX = (n - 1) / 2
-  const meanY = values.reduce((a, b) => a + b, 0) / n
-  let num = 0
-  let den = 0
-  for (let i = 0; i < n; i++) {
-    num += (i - meanX) * (values[i] - meanY)
-    den += (i - meanX) ** 2
-  }
-  const slope = den === 0 ? 0 : num / den
-  const totalChange = slope * (n - 1)
-  const variance =
-    values.reduce((acc, v) => acc + (v - meanY) ** 2, 0) / n
-  const scatter = Math.sqrt(variance)
-
-  if (scatter === 0 || Math.abs(totalChange) < scatter) {
-    return { text: 'no clear trend', tone: 'flat' }
-  }
-  const improving = (totalChange > 0) === (better === 'higher')
-  return {
-    text: `${totalChange > 0 ? '↑' : '↓'} ${improving ? 'improving' : 'declining'}`,
-    tone: improving ? 'good' : 'bad',
-  }
+function writeHashParam(key: string, value: string, fallback: string) {
+  const params = paramsFromHash()
+  if (value === fallback) params.delete(key)
+  else params.set(key, value)
+  const route = window.location.hash.split('?')[0] || '#/trends'
+  const query = params.toString()
+  // replaceState rather than assigning location.hash: changing a filter
+  // should not add an entry to the back stack for every click.
+  window.history.replaceState(null, '', query ? `${route}?${query}` : route)
 }
 
 export function Trends() {
+  const initial = paramsFromHash()
   const [data, setData] = useState<TrendsData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [view, setView] = useState<'charts' | 'table'>('charts')
+  const [view, setView] = useState<'charts' | 'table'>(
+    initial.get('view') === 'table' ? 'table' : 'charts',
+  )
+  const [range, setRange] = useState<RangeKey>(
+    (RANGES.find((r) => r.key === initial.get('range'))?.key ?? 'all') as RangeKey,
+  )
+  const [custom, setCustom] = useState({
+    from: initial.get('from') ?? '',
+    to: initial.get('to') ?? '',
+  })
+  const [group, setGroup] = useState<GroupKey>(
+    (GROUPS.find((g) => g.key === initial.get('group'))?.key ?? 'flight') as GroupKey,
+  )
+  // Shared across every facet, so one hover reads the whole day at once.
+  const [hover, setHover] = useState<number | null>(null)
 
   useEffect(() => {
     void (async () => {
@@ -88,6 +96,15 @@ export function Trends() {
       }
     })()
   }, [])
+
+  const buckets = useMemo(() => {
+    if (!data) return []
+    return groupFlights(
+      filterByRange(data.flights, range, custom),
+      group,
+      data.metrics,
+    )
+  }, [data, range, custom, group])
 
   if (error) return <ErrorNote title="Could not load trends" detail={error} />
   if (!data) return <Spinner label="Loading trends" />
@@ -101,34 +118,79 @@ export function Trends() {
   }
 
   const keys = Object.keys(data.metrics)
+  const groupLabel = GROUPS.find((g) => g.key === group)?.label ?? ''
+  const totalFlights = buckets.reduce((n, b) => n + b.count, 0)
 
   return (
     <Card
       title="Across flights"
-      subtitle={`${data.flights.length} flights, oldest first. A trend over this few flights is mostly weather — read a direction, not a verdict.`}
+      subtitle={
+        buckets.length === 0
+          ? undefined
+          : group === 'flight'
+            ? `${buckets.length} flights, oldest first. A trend over this few flights is mostly weather — read a direction, not a verdict.`
+            : `${buckets.length} ${group === 'week' ? 'weeks' : 'months'} covering ${totalFlights} flights. Each bar averages the flights in that ${group}, which cancels some of the day-to-day weather.`
+      }
       actions={
         <div className="toggle-group">
           <button
             aria-pressed={view === 'charts'}
-            onClick={() => setView('charts')}
+            onClick={() => {
+              setView('charts')
+              writeHashParam('view', 'charts', 'charts')
+            }}
           >
             Charts
           </button>
           <button
             aria-pressed={view === 'table'}
-            onClick={() => setView('table')}
+            onClick={() => {
+              setView('table')
+              writeHashParam('view', 'table', 'charts')
+            }}
           >
             Table
           </button>
         </div>
       }
     >
-      {view === 'table' ? (
-        <TrendTable data={data} />
+      <Controls
+        range={range}
+        onRange={(value) => {
+          setRange(value)
+          writeHashParam('range', value, 'all')
+        }}
+        custom={custom}
+        onCustom={(value) => {
+          setCustom(value)
+          writeHashParam('from', value.from, '')
+          writeHashParam('to', value.to, '')
+        }}
+        group={group}
+        onGroup={(value) => {
+          setGroup(value)
+          writeHashParam('group', value, 'flight')
+        }}
+      />
+
+      {buckets.length === 0 ? (
+        <p className="muted-note" style={{ marginTop: 18 }}>
+          No flights fall in this range. Widen it, or pick another preset.
+        </p>
+      ) : view === 'table' ? (
+        <TrendTable buckets={buckets} metrics={data.metrics} keys={keys} />
       ) : (
-        <div className="trend-grid">
+        <div className="trend-grid" onPointerLeave={() => setHover(null)}>
           {keys.map((key) => (
-            <TrendCell key={key} metricKey={key} data={data} />
+            <TrendCell
+              key={key}
+              meta={data.metrics[key]}
+              metricKey={key}
+              buckets={buckets}
+              hover={hover}
+              onHover={setHover}
+              groupLabel={groupLabel}
+            />
           ))}
         </div>
       )}
@@ -136,26 +198,110 @@ export function Trends() {
   )
 }
 
-function TrendCell({
-  metricKey,
-  data,
+function Controls({
+  range,
+  onRange,
+  custom,
+  onCustom,
+  group,
+  onGroup,
 }: {
-  metricKey: string
-  data: TrendsData
+  range: RangeKey
+  onRange: (r: RangeKey) => void
+  custom: { from: string; to: string }
+  onCustom: (c: { from: string; to: string }) => void
+  group: GroupKey
+  onGroup: (g: GroupKey) => void
 }) {
-  const meta = data.metrics[metricKey]
+  return (
+    <div className="filters">
+      <div className="filter">
+        <span className="filter-label" id="range-label">
+          Range
+        </span>
+        <div className="toggle-group" role="group" aria-labelledby="range-label">
+          {RANGES.map((option) => (
+            <button
+              key={option.key}
+              aria-pressed={range === option.key}
+              onClick={() => onRange(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="filter">
+        <span className="filter-label" id="group-label">
+          Group by
+        </span>
+        <div
+          className="toggle-group"
+          role="group"
+          aria-labelledby="group-label"
+        >
+          {GROUPS.map((option) => (
+            <button
+              key={option.key}
+              aria-pressed={group === option.key}
+              onClick={() => onGroup(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {range === 'custom' && (
+        <div className="filter">
+          <span className="filter-label">Dates</span>
+          <div className="date-range">
+            <input
+              type="date"
+              aria-label="From date"
+              value={custom.from}
+              onChange={(e) => onCustom({ ...custom, from: e.target.value })}
+            />
+            <span aria-hidden="true">–</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={custom.to}
+              onChange={(e) => onCustom({ ...custom, to: e.target.value })}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TrendCell({
+  meta,
+  metricKey,
+  buckets,
+  hover,
+  onHover,
+  groupLabel,
+}: {
+  meta: TrendMetric
+  metricKey: string
+  buckets: Bucket[]
+  hover: number | null
+  onHover: (index: number | null) => void
+  groupLabel: string
+}) {
+  const svgRef = useRef<SVGSVGElement>(null)
   const scale = scaleFor(meta)
 
   const points = useMemo(
     () =>
-      data.flights.map((flight) => {
-        const raw = flight[metricKey]
-        return {
-          date: flight.flight_date,
-          value: typeof raw === 'number' ? raw * scale.factor : null,
-        }
+      buckets.map((b) => {
+        const raw = b.values[metricKey]
+        return { bucket: b, value: raw === null ? null : raw * scale.factor }
       }),
-    [data, metricKey, scale.factor],
+    [buckets, metricKey, scale.factor],
   )
 
   const present = points
@@ -172,73 +318,104 @@ function TrendCell({
   }
 
   const direction = trendDirection(present, meta.better)
-  const latest = present[present.length - 1]
   const best =
     meta.better === 'higher' ? Math.max(...present) : Math.min(...present)
 
-  // Bars are drawn from zero where the metric naturally has a zero, and
-  // from the minimum where it does not (sink rate is always negative, so a
-  // zero baseline would waste the whole plot).
+  // The headline shows the hovered point if there is one, otherwise the
+  // most recent. Without the hover the number is stuck on the last bar,
+  // which makes the rest of the chart unreadable.
+  const active =
+    hover !== null && hover >= 0 && hover < points.length ? points[hover] : null
+  const shown = active ? active.value : present[present.length - 1]
+
+  // Bars run from zero where the metric has one, and from the minimum
+  // where it does not (sink is always negative, so a zero baseline would
+  // waste the plot).
   const lo = Math.min(0, ...present)
   const hi = Math.max(0, ...present)
   const span = hi - lo || 1
 
   const W = 240
-  const H = 44
+  const H = 46
   const slot = W / points.length
-  const barW = Math.max(3, Math.min(18, slot - 3))
+  const barW = Math.max(2, Math.min(18, slot - 3))
+  const zeroY = H - ((0 - lo) / span) * H
+
+  function indexAt(event: ReactPointerEvent<SVGSVGElement>): number | null {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect || rect.width === 0) return null
+    const x = ((event.clientX - rect.left) / rect.width) * W
+    const index = Math.floor(x / slot)
+    return index >= 0 && index < points.length ? index : null
+  }
 
   return (
     <div className="trend-cell">
       <div className="trend-head">
         <span className="trend-label">{meta.label}</span>
         <span className="trend-latest tnum">
-          {latest.toFixed(scale.digits)}
-          {scale.suffix}
+          {shown === null ? '–' : `${shown.toFixed(scale.digits)}${scale.suffix}`}
         </span>
       </div>
-      <p className={`trend-note tone-${direction.tone}`}>
-        {direction.text} · best {best.toFixed(scale.digits)}
-        {scale.suffix}
+      <p className={`trend-note tone-${active ? 'flat' : direction.tone}`}>
+        {active
+          ? active.bucket.longLabel
+          : `${direction.text} · best ${best.toFixed(scale.digits)}${scale.suffix}`}
       </p>
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
         width="100%"
         height={H}
+        className="trend-chart"
         role="img"
-        aria-label={`${meta.label} across ${points.length} flights: ${present
+        aria-label={`${meta.label} across ${points.length} ${groupLabel.toLowerCase()} points: ${present
           .map((v) => v.toFixed(scale.digits))
           .join(', ')}`}
+        onPointerMove={(event) => onHover(indexAt(event))}
+        onPointerDown={(event) => onHover(indexAt(event))}
       >
-        <line
-          x1={0}
-          x2={W}
-          y1={H - ((0 - lo) / span) * H}
-          y2={H - ((0 - lo) / span) * H}
-          className="axis"
-        />
+        <line x1={0} x2={W} y1={zeroY} y2={zeroY} className="axis" />
+
         {points.map((point, i) => {
-          if (point.value === null) return null
-          const zeroY = H - ((0 - lo) / span) * H
+          const isActive = hover === i
+          if (point.value === null) {
+            // Gaps still get a hit target, so hovering one reads its date
+            // rather than silently doing nothing.
+            return (
+              <rect
+                key={i}
+                x={i * slot}
+                y={0}
+                width={slot}
+                height={H}
+                fill="transparent"
+              />
+            )
+          }
           const valueY = H - ((point.value - lo) / span) * H
-          const top = Math.min(zeroY, valueY)
-          const height = Math.max(2, Math.abs(zeroY - valueY))
-          const isLast = i === points.length - 1
+          const highlighted =
+            isActive || (hover === null && i === points.length - 1)
           return (
-            <rect
-              key={i}
-              x={i * slot + (slot - barW) / 2}
-              y={top}
-              width={barW}
-              height={height}
-              rx={2}
-              className={isLast ? 'trend-bar' : 'trend-bar-dim'}
-            >
-              <title>
-                {shortDate(point.date)}: {point.value.toFixed(scale.digits)}
-                {scale.suffix}
-              </title>
-            </rect>
+            <g key={i}>
+              {isActive && (
+                <rect
+                  x={i * slot}
+                  y={0}
+                  width={slot}
+                  height={H}
+                  className="trend-hover-band"
+                />
+              )}
+              <rect
+                x={i * slot + (slot - barW) / 2}
+                y={Math.min(zeroY, valueY)}
+                width={barW}
+                height={Math.max(2, Math.abs(zeroY - valueY))}
+                rx={2}
+                className={highlighted ? 'trend-bar' : 'trend-bar-dim'}
+              />
+            </g>
           )
         })}
       </svg>
@@ -246,30 +423,39 @@ function TrendCell({
   )
 }
 
-function TrendTable({ data }: { data: TrendsData }) {
-  const keys = Object.keys(data.metrics)
+function TrendTable({
+  buckets,
+  metrics,
+  keys,
+}: {
+  buckets: Bucket[]
+  metrics: Record<string, TrendMetric>
+  keys: string[]
+}) {
   return (
     <DataTable
-      caption="Every trend metric per flight, oldest first."
+      caption="Every trend metric, oldest first."
       columns={[
-        { key: 'date', label: 'Date' },
+        { key: 'period', label: 'Period' },
+        { key: 'count', label: 'Flights', align: 'right' },
         ...keys.map((key) => ({
           key,
-          label: data.metrics[key].label,
+          label: metrics[key].label,
           align: 'right' as const,
         })),
       ]}
-      rows={data.flights.map((flight) => {
-        const row: Record<string, string> = {
-          date: shortDate(flight.flight_date),
+      rows={buckets.map((bucket) => {
+        const row: Record<string, string | number> = {
+          period: bucket.longLabel,
+          count: bucket.count,
         }
         for (const key of keys) {
-          const scale = scaleFor(data.metrics[key])
-          const raw = flight[key]
+          const scale = scaleFor(metrics[key])
+          const raw = bucket.values[key]
           row[key] =
-            typeof raw === 'number'
-              ? `${(raw * scale.factor).toFixed(scale.digits)}${scale.suffix}`
-              : '–'
+            raw === null
+              ? '–'
+              : `${(raw * scale.factor).toFixed(scale.digits)}${scale.suffix}`
         }
         return row
       })}

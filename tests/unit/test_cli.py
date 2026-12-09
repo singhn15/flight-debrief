@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import pathlib
 
 import pytest
 
@@ -126,29 +127,66 @@ def test_trends_text_lists_every_metric(capsys, sample_flight, db):
 
 
 def test_trend_needs_more_than_two_points():
-    assert _trend_direction([1.0, 5.0], "higher") == ""
+    assert _trend_direction([1.0, 5.0], "higher") == "too few points"
 
 
-def test_a_change_smaller_than_the_scatter_is_not_a_trend():
-    """Five noisy flights with no real direction. Reporting 'improving' off
-    two endpoints would be the easy mistake here."""
-    noisy = [43.0, 12.0, 28.0, 96.0, 18.0]
-    assert _trend_direction(noisy, "higher") == "no clear trend"
+def test_three_points_cannot_establish_a_trend():
+    """The bug this replaced: comparing the slope against the spread of the
+    values called almost any three-point series 'improving'. One degree of
+    freedom needs t = 12.7, which a gentle slope never reaches."""
+    assert _trend_direction([33.0, 33.0, 38.0], "higher") == "not enough flights yet"
+    assert _trend_direction([7.41, 8.19, 8.52], "higher") == "not enough flights yet"
 
 
-def test_a_clear_rise_is_reported_as_improving():
-    assert _trend_direction([10.0, 20.0, 30.0, 40.0, 50.0], "higher") == "↑ improving"
+def test_a_noisy_series_has_no_trend_however_long():
+    airtime = [
+        26, 48, 20, 22, 28, 16, 70, 11, 43, 12, 28, 96, 18, 18,
+        42, 23, 22, 21, 20, 16, 29, 93, 42, 35, 23, 23, 50, 41,
+    ]
+    assert _trend_direction([float(v) for v in airtime], "higher") == "no clear trend"
 
 
-def test_a_clear_rise_in_a_lower_is_better_metric_is_declining():
-    assert _trend_direction([10.0, 20.0, 30.0, 40.0, 50.0], "lower") == "↑ declining"
+def test_a_real_rise_over_many_points_is_reported():
+    glide = [
+        8.32, 6.69, 6.50, 7.48, 7.48, 7.89, 7.48, 6.98, 8.82, 7.79,
+        8.21, 8.55, 7.79, 8.03, 7.97, 7.25, 8.68, 9.05, 8.74, 8.73,
+        8.04, 10.06, 8.36, 8.10, 7.99, 7.84, 9.03, 8.69,
+    ]
+    assert _trend_direction(glide, "higher") == "↑ improving"
+    assert _trend_direction(glide, "lower") == "↑ declining"
 
 
 def test_a_clear_fall_is_reported_both_ways():
-    falling = [50.0, 40.0, 30.0, 20.0, 10.0]
+    falling = [50.0, 44.0, 41.0, 36.0, 30.0, 26.0, 19.0, 14.0, 11.0, 5.0]
     assert _trend_direction(falling, "higher") == "↓ declining"
     assert _trend_direction(falling, "lower") == "↓ improving"
 
 
-def test_a_flat_series_has_no_trend():
-    assert _trend_direction([5.0, 5.0, 5.0, 5.0], "higher") == "no clear trend"
+def test_a_flat_series_does_not_divide_by_zero():
+    assert _trend_direction([5.0] * 6, "higher") == "no clear trend"
+
+
+def test_short_series_say_not_yet_rather_than_no():
+    """Below six points the message should invite more flying rather than
+    imply the metric is flat."""
+    assert _trend_direction([1.0, 3.0, 2.0, 4.0], "higher") == "not enough flights yet"
+    assert (
+        _trend_direction([1.0, 3.0, 2.0, 4.0, 3.0, 5.0, 4.0, 6.0], "higher")
+        != "not enough flights yet"
+    )
+
+
+def test_the_cli_and_the_web_agree_on_the_rule():
+    """Both implement the same t-test; if they drift, one of them will tell
+    the pilot something the other denies."""
+    source = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "src"
+        / "trends.ts"
+    )
+    if not source.exists():
+        pytest.skip("frontend not present")
+    text = source.read_text()
+    for df, critical in [(1, "12.71"), (2, "4.30"), (10, "2.23")]:
+        assert f"{df}: {critical}" in text, f"df {df} critical value drifted"

@@ -15,7 +15,9 @@ type Route =
   | { view: 'trends' }
 
 function parseHash(): Route {
-  const hash = window.location.hash.replace(/^#\/?/, '')
+  // Views carry their settings as a query string (#/trends?group=month),
+  // which the route itself must ignore.
+  const hash = window.location.hash.split('?')[0].replace(/^#\/?/, '')
   if (hash === 'trends') return { view: 'trends' }
   const match = hash.match(/^flights\/(\d+)$/)
   if (match) return { view: 'flight', id: Number(match[1]) }

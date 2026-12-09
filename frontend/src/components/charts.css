@@ -282,3 +282,59 @@
   stroke-width: 2;
   stroke-linejoin: round;
 }
+
+/* --- trend filters --- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: flex-end;
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--gridline);
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filter-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.date-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.date-range input {
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.82rem;
+  color-scheme: inherit;
+}
+
+/* --- trend chart interaction --- */
+
+.trend-chart {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.trend-hover-band {
+  fill: var(--text-primary);
+  opacity: 0.07;
+}
