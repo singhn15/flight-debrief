@@ -69,6 +69,27 @@ class Config:
     wind_grid_search_step_ms: float = 0.1
     wind_min_circle_deg_for_drift: float = 300.0
 
+    # --- terrain (terrain.py) ---
+    # Both ends of a flight are excluded from the minimum-height-above-
+    # ground figure. Near the landing every flight touches zero, and just
+    # after launch the height is zero by construction -- that is the point
+    # the whole terrain calibration is anchored to. Without both cuts the
+    # metric reads about zero for every flight and carries no information.
+    #
+    # The cut is by time at the start and by distance at the end, on
+    # purpose: a ridge-soaring flight spends its time close to the slope
+    # near launch, and that low clearance is real and worth reporting, so
+    # excluding a radius around launch would throw away the signal.
+    near_landing_radius_m: float = 300.0
+    min_agl_exclude_after_launch_s: float = 30.0
+    # The minimum is taken over a rolling median rather than raw samples.
+    # A 30 m elevation grid occasionally puts a single cell tens of metres
+    # off -- a gorge averaged against its walls, a cliff edge between two
+    # posts -- and a strict minimum would report that artefact as the
+    # closest the pilot came to the ground. A genuine low pass lasts many
+    # seconds and survives the filter; a one-cell spike does not.
+    min_agl_median_window_s: float = 9.0
+
     # --- misc ---
     near_launch_radius_m: float = 600.0
     per_minute_table: bool = True

@@ -32,6 +32,12 @@
   --sink: #e34948;
   --neutral: #f0efec;
 
+  /* Terrain is a backdrop, not a series: a desaturated earth neutral that
+     sits behind the altitude trace without competing with it for identity.
+     Deliberately outside the categorical slots for that reason. */
+  --terrain: #ddd9ca;
+  --terrain-edge: #a9a391;
+
   /* Status (fixed, never themed) */
   --good: #0ca30c;
   --warning: #fab219;
@@ -63,6 +69,8 @@
     --sink: #e66767;
     --neutral: #383835;
     --success-text: #0ca30c;
+    --terrain: #332f27;
+    --terrain-edge: #6d6552;
   }
 }
 
@@ -83,6 +91,8 @@
   --climb: #3987e5;
   --sink: #e66767;
   --neutral: #383835;
+  --terrain: #332f27;
+  --terrain-edge: #6d6552;
   --success-text: #0ca30c;
 }
 

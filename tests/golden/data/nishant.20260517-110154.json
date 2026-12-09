@@ -1181,6 +1181,19 @@
     ]
   },
   "source_file": "nishant.20260517-110154.igc",
+  "terrain": {
+    "agl_at_3min_m": 37.344,
+    "altitude_channel": "gnss",
+    "closure_error_m": -3.0372,
+    "coverage": 1.0,
+    "landing_elev_m": 798.0048,
+    "launch_elev_m": 1644.4144,
+    "max_agl_m": 296.722,
+    "median_agl_m": 131.5364,
+    "min_agl_m": 26.9008,
+    "offset_m": -8.096,
+    "source": "srtm-1arcsec"
+  },
   "trim_fell_back": false,
   "warnings": [
     "This log has no usable pressure altitude, so every height and climb figure here comes from GPS altitude instead. GPS height is noisier than a barometer, so treat the vario-derived numbers (climb rates, lift encounters, glide ratio) as rough."

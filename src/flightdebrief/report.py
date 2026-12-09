@@ -14,7 +14,13 @@ from .analysis import Analysis
 
 # Fields holding raw series or parser internals -- useful in-process, far too
 # large and too low-level for the JSON payload.
-_JSON_EXCLUDE = {"flight", "airborne_fixes", "airborne_series", "trim"}
+_JSON_EXCLUDE = {
+    "flight",
+    "airborne_fixes",
+    "airborne_series",
+    "trim",
+    "terrain_profile",
+}
 
 
 def _clean(value: Any) -> Any:

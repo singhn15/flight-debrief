@@ -366,3 +366,64 @@
   /* Dimmed tiles sit over this, keeping contrast for the grid above. */
   background: var(--page);
 }
+
+/* Terrain silhouette.
+ *
+ * A backdrop rather than a data series: a desaturated earth neutral with a
+ * slightly darker edge so the ground surface stays readable where the
+ * altitude trace runs close to it. Deliberately not one of the categorical
+ * series colours — the ground is not competing for identity with the
+ * flight, and reusing a series hue would imply it was.
+ */
+.terrain-fill {
+  fill: var(--terrain);
+  stroke: var(--terrain-edge);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+/* Height-reference switch. One row of controls above the chart. */
+.height-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.height-mode {
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.height-mode:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.height-mode[aria-pressed='true'] {
+  background: var(--neutral);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.height-mode:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The calibration's own error bar, stated rather than hidden: height above
+   ground is fitted at launch, so the residual at landing is the honest
+   measure of how far it can be trusted. */
+.terrain-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: auto;
+}

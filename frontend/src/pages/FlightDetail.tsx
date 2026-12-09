@@ -133,6 +133,18 @@ export function FlightDetail({
             value={signedMetres(m.max_alt_above_launch_m)}
             hint={`peak ${metres(m.max_alt_m)}`}
           />
+          {/* Height above launch says how the climb went; height above the
+              ground says whether there was anywhere to go. Only shown when
+              an elevation model was available at import. */}
+          {analysis.terrain?.source &&
+            analysis.terrain.source !== 'none' &&
+            analysis.terrain.min_agl_m !== null && (
+              <Stat
+                label="Lowest above ground"
+                value={metres(analysis.terrain.min_agl_m)}
+                hint={`peak ${metres(analysis.terrain.max_agl_m)} above terrain`}
+              />
+            )}
           <Stat
             label="Total climb"
             value={metres(m.total_climb_m)}
@@ -189,6 +201,9 @@ export function FlightDetail({
             <Legend
               items={[
                 { color: 'var(--text-primary)', label: 'Height', shape: 'line' },
+                ...(series.terrain_source && series.terrain_source !== 'none'
+                  ? [{ color: 'var(--terrain)', label: 'Ground' }]
+                  : []),
                 { color: 'var(--axis)', label: 'Turning' },
                 { color: 'var(--series-1)', label: 'Lift worked' },
                 { color: 'var(--series-2)', label: 'Lift flown through' },

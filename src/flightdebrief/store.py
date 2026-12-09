@@ -23,8 +23,9 @@ from pathlib import Path
 from .analysis import Analysis, analyze
 from .config import Config
 from .report import to_dict
+from .terrain import ElevationModel
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 DEFAULT_DB_PATH = Path("flights.db")
 DEFAULT_IGC_DIR = Path("raw-igc")
@@ -97,6 +98,19 @@ CREATE TABLE IF NOT EXISTS flights (
     has_barometer           INTEGER,
     n_warnings              INTEGER,
 
+    -- Terrain clearance (schema 2). Heights here are above the ground
+    -- rather than above launch, so they need an elevation model; they are
+    -- NULL for a flight imported without one.
+    terrain_source          TEXT,
+    terrain_alt_channel     TEXT,
+    terrain_closure_m       REAL,
+    launch_elev_m           REAL,
+    landing_elev_m          REAL,
+    max_agl_m               REAL,
+    min_agl_m               REAL,
+    median_agl_m            REAL,
+    agl_at_3min_m           REAL,
+
     -- The full analysis, for anything the columns above don't cover.
     analysis_json   TEXT    NOT NULL
 );
@@ -113,6 +127,42 @@ class ImportResult:
     created: bool  # False means an existing row was updated
 
 
+# Statements that bring an older database up to the current SCHEMA_VERSION.
+# A fresh database is built from SCHEMA above and skips these entirely; an
+# existing one runs every step above its recorded version. Keyed by the
+# version each step produces.
+MIGRATIONS: dict[int, list[str]] = {
+    2: [
+        "ALTER TABLE flights ADD COLUMN terrain_source TEXT",
+        "ALTER TABLE flights ADD COLUMN terrain_alt_channel TEXT",
+        "ALTER TABLE flights ADD COLUMN terrain_closure_m REAL",
+        "ALTER TABLE flights ADD COLUMN launch_elev_m REAL",
+        "ALTER TABLE flights ADD COLUMN landing_elev_m REAL",
+        "ALTER TABLE flights ADD COLUMN max_agl_m REAL",
+        "ALTER TABLE flights ADD COLUMN min_agl_m REAL",
+        "ALTER TABLE flights ADD COLUMN median_agl_m REAL",
+        "ALTER TABLE flights ADD COLUMN agl_at_3min_m REAL",
+    ],
+}
+
+
+def _migrate(conn: sqlite3.Connection, current: int) -> None:
+    """Apply every migration above `current`, in order.
+
+    Columns added here stay NULL for flights already in the table: the
+    terrain figures need an elevation model, so a row only gains them when
+    that flight is re-imported. The web app reports them as unavailable
+    rather than guessing.
+    """
+    for version in sorted(MIGRATIONS):
+        if version <= current:
+            continue
+        for statement in MIGRATIONS[version]:
+            conn.execute(statement)
+        conn.execute("UPDATE schema_version SET version = ?", (version,))
+    conn.commit()
+
+
 def connect(path: Path | None = None) -> sqlite3.Connection:
     """Open the database, creating and migrating the schema if needed."""
     target = Path(path) if path else db_path()
@@ -126,6 +176,8 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     if row is None:
         conn.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
         conn.commit()
+    elif row["version"] < SCHEMA_VERSION:
+        _migrate(conn, row["version"])
     return conn
 
 
@@ -139,6 +191,7 @@ def _columns(analysis: Analysis, path: Path) -> dict:
     ts = seg.turn_summary
     osum = analysis.opportunities.summary
     w = analysis.wind
+    tr = analysis.terrain
 
     def clean(value):
         """SQLite has no NaN; store it as NULL so queries can filter it."""
@@ -188,6 +241,15 @@ def _columns(analysis: Analysis, path: Path) -> dict:
         "wind_confidence": w.confidence,
         "has_barometer": int(analysis.has_barometer),
         "n_warnings": len(analysis.warnings),
+        "terrain_source": tr.source,
+        "terrain_alt_channel": tr.altitude_channel,
+        "terrain_closure_m": clean(tr.closure_error_m),
+        "launch_elev_m": clean(tr.launch_elev_m),
+        "landing_elev_m": clean(tr.landing_elev_m),
+        "max_agl_m": clean(tr.max_agl_m),
+        "min_agl_m": clean(tr.min_agl_m),
+        "median_agl_m": clean(tr.median_agl_m),
+        "agl_at_3min_m": clean(tr.agl_at_3min_m),
         "analysis_json": json.dumps(to_dict(analysis)),
     }
 
@@ -196,15 +258,21 @@ def import_flight(
     path: str | Path,
     conn: sqlite3.Connection,
     config: Config | None = None,
+    elevation: ElevationModel | None = None,
 ) -> ImportResult:
     """Analyse an IGC file and store the result.
 
     Re-importing the same file content updates the existing row instead of
     creating a duplicate, so this is safe to run over a whole directory
     repeatedly.
+
+    Import is the one step allowed to reach the network: it downloads any
+    elevation tile the track needs and leaves it in the on-disk cache, so
+    the web app -- which re-derives series on every request -- reads terrain
+    locally and never blocks on a fetch while serving a page.
     """
     path = Path(path)
-    analysis = analyze(path, config or Config())
+    analysis = analyze(path, config or Config(), elevation or ElevationModel())
     values = _columns(analysis, path)
 
     existing = conn.execute(
@@ -233,17 +301,22 @@ def import_directory(
     directory: str | Path,
     conn: sqlite3.Connection,
     config: Config | None = None,
+    elevation: ElevationModel | None = None,
 ) -> tuple[list[ImportResult], list[tuple[str, str]]]:
     """Import every .igc file in a directory.
 
     Returns the successful imports and a list of (filename, error) for any
     that failed, so one unreadable file doesn't abort the batch.
+
+    One elevation model is shared across the batch, so a season flown from
+    the same site downloads its tile once rather than once per flight.
     """
     results: list[ImportResult] = []
     failures: list[tuple[str, str]] = []
+    elevation = elevation or ElevationModel()
     for path in sorted(Path(directory).glob("*.igc")):
         try:
-            results.append(import_flight(path, conn, config))
+            results.append(import_flight(path, conn, config, elevation))
         except (OSError, ValueError) as exc:
             failures.append((path.name, str(exc)))
     return results, failures
@@ -261,7 +334,9 @@ _SUMMARY_COLUMNS = """
     n_turns_gained, share_of_turns_gaining, n_lift_segments, n_worked,
     n_missed, conversion_rate, height_gained_worked_m, height_missed_est_m,
     alt_above_launch_3min_m, near_launch_s, wind_speed_kmh, wind_from_deg,
-    wind_confidence, has_barometer, n_warnings, imported_at
+    wind_confidence, has_barometer, n_warnings, imported_at,
+    terrain_source, terrain_alt_channel, terrain_closure_m, launch_elev_m,
+    landing_elev_m, max_agl_m, min_agl_m, median_agl_m, agl_at_3min_m
 """
 
 

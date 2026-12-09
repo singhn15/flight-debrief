@@ -28,7 +28,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import heatmap as heatmap_mod
 from .. import store
-from ..analysis import analyze
+from .. import terrain as terrain_mod
+from ..analysis import analyze, choose_altitude_source
 from ..config import Config
 from ..parser import parse_igc
 from ..report import to_dict
@@ -153,10 +154,27 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
 
     config = load_config()
     flight = parse_igc(source)
-    full = compute_series(flight.fixes, config)
+
+    # The same altitude substitution the analysis makes. Without it a log
+    # whose pressure channel is a constant zero -- a phone with no
+    # barometer, which still claims one in the header -- draws a flat line
+    # at zero, and launch/landing detection runs on a signal that never
+    # moves. The chart has to agree with the numbers beside it.
+    chosen, altitude_source = choose_altitude_source(flight.fixes)
+    full = compute_series(chosen, config)
     trim = detect_trim(full, config)
-    fixes = flight.fixes.slice(trim.launch_idx, trim.landing_idx)
+    fixes = chosen.slice(trim.launch_idx, trim.landing_idx)
     series = compute_series(fixes, config)
+
+    # Cache-only: a page request must never wait on a tile download. Import
+    # is what populates the cache, so a flight imported normally has its
+    # terrain here, and one imported before this feature existed reports
+    # terrain_source 'none' until it is re-imported.
+    terrain = terrain_mod.profile(
+        chosen,
+        terrain_mod.ElevationModel(allow_fetch=False),
+        had_ground_time=not trim.fell_back,
+    ).slice(trim.launch_idx, trim.landing_idx)
 
     n = len(fixes)
     step = max(1, -(-n // max_points))  # ceil division
@@ -164,6 +182,15 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
 
     def pick(values: np.ndarray, decimals: int) -> list:
         return [round(float(v), decimals) for v in values[keep]]
+
+    def pick_maybe_nan(values: np.ndarray, decimals: int) -> list:
+        """As pick, but NaN becomes null rather than a NaN literal, which
+        is not valid JSON. The gaps are meaningful: they are where the
+        elevation model has nothing to say."""
+        return [
+            None if not np.isfinite(v) else round(float(v), decimals)
+            for v in values[keep]
+        ]
 
     elapsed = (fixes.t_s - fixes.t_s[0]).astype(float)
 
@@ -184,8 +211,27 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
         "decimation": step,
         "launch_t_s": int(fixes.t_s[0]),
         "elapsed_s": [int(v) for v in elapsed[keep]],
+        "altitude_source": altitude_source,
         "alt_m": pick(fixes.pressure_alt_m, 1),
         "alt_gnss_m": pick(fixes.gnss_alt_m, 1),
+        # Altitude on the same datum as ground_elev_m, so the chart can
+        # draw the two against one axis. Raw alt_m cannot be used for that:
+        # it sits on the 1013.25 hPa datum (or the WGS84 ellipsoid), tens of
+        # metres away from the elevation model. Null when there is no
+        # terrain to calibrate against.
+        "alt_msl_m": (
+            pick_maybe_nan(fixes.pressure_alt_m + terrain.offset_m, 1)
+            if terrain.source != terrain_mod.NONE
+            else None
+        ),
+        "ground_elev_m": pick_maybe_nan(terrain.ground_elev_m, 1),
+        "agl_m": pick_maybe_nan(terrain.agl_m, 1),
+        "terrain_source": terrain.source,
+        "terrain_closure_m": (
+            round(terrain.closure_error_m, 1)
+            if np.isfinite(terrain.closure_error_m)
+            else None
+        ),
         "vario_ms": vario_out,
         "speed_kmh": pick(series.speed_ms * 3.6, 1),
         "turn_rate_deg_s": pick(series.turn_rate_deg_s, 1),

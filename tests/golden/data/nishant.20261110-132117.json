@@ -1769,6 +1769,19 @@
     ]
   },
   "source_file": "nishant.20261110-132117.igc",
+  "terrain": {
+    "agl_at_3min_m": 7.8088,
+    "altitude_channel": "gnss",
+    "closure_error_m": -15.4604,
+    "coverage": 1.0,
+    "landing_elev_m": 797.6204,
+    "launch_elev_m": 1643.5072,
+    "max_agl_m": 281.3248,
+    "median_agl_m": 111.7176,
+    "min_agl_m": 7.268,
+    "offset_m": -9.9192,
+    "source": "srtm-1arcsec"
+  },
   "trim_fell_back": false,
   "warnings": [
     "Wind is poorly constrained on this flight (4 circles to measure drift from) -- treat it as a hint, not a measurement."

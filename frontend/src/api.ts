@@ -244,6 +244,36 @@ export interface Analysis {
   segments: Segments
   opportunities: Opportunities
   wind: WindEstimate
+  terrain: TerrainSummary
+}
+
+/** Height above the ground, from an elevation model.
+ *
+ * Every figure here is calibrated by putting the pre-launch fixes on the
+ * model's launch elevation, which absorbs the pressure datum, the
+ * ellipsoid-vs-geoid difference and the model's own local error in one
+ * constant. `closure_error_m` is what that calibration leaves behind at
+ * touchdown, where the answer should be zero — the honest error bar.
+ */
+export interface TerrainSummary {
+  /** 'srtm-1arcsec', or 'none' when no elevation data was available. */
+  source: string
+  /** Which altitude channel the heights were measured from. GNSS is
+   *  preferred: pressure altitude assumes a standard atmosphere and drifts
+   *  with the height lost. */
+  altitude_channel: string
+  /** Fraction of fixes the model covers. */
+  coverage: number
+  offset_m: number | null
+  closure_error_m: number | null
+  launch_elev_m: number | null
+  landing_elev_m: number | null
+  max_agl_m: number | null
+  /** Lowest point over the ground, excluding the launch and the landing
+   *  approach — both are zero by definition and would say nothing. */
+  min_agl_m: number | null
+  median_agl_m: number | null
+  agl_at_3min_m: number | null
 }
 
 export interface FlightDetail extends FlightSummary {
@@ -260,6 +290,21 @@ export interface FlightSeries {
   elapsed_s: number[]
   alt_m: number[]
   alt_gnss_m: number[]
+  /** Which channel alt_m came from: 'pressure', or 'gnss' where the log's
+   *  barometer is absent or stuck. */
+  altitude_source: string
+  /** alt_m shifted onto the elevation model's datum, so it can be plotted
+   *  against ground_elev_m on one axis. Null when there is no terrain. */
+  alt_msl_m: number[] | null
+  /** Ground elevation under each fix; null entries are gaps in coverage. */
+  ground_elev_m: (number | null)[]
+  /** Height above ground, calibrated at launch. */
+  agl_m: (number | null)[]
+  /** 'srtm-1arcsec', or 'none' when no elevation data was available. */
+  terrain_source: string
+  /** Height above ground at touchdown, which should be near zero — the
+   *  independent check on the calibration. Null if not measurable. */
+  terrain_closure_m: number | null
   vario_ms: number[]
   speed_kmh: number[]
   turn_rate_deg_s: number[]

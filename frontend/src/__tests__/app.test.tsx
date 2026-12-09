@@ -188,6 +188,21 @@ describe('flight detail', () => {
     expect(screen.queryByText(/read these first/i)).toBeNull()
   })
 
+  it('reports how close to the ground the flight came', async () => {
+    expect(DETAIL.analysis.terrain.source).not.toBe('none')
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('The flight')).toBeTruthy())
+    expect(screen.getByText('Lowest above ground')).toBeTruthy()
+    expect(screen.getByText(/peak \d+ m above terrain/)).toBeTruthy()
+  })
+
+  it('names the ground in the legend, never colour alone', async () => {
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Height against time')).toBeTruthy())
+    const legend = document.querySelector('.legend') as HTMLElement
+    expect(within(legend).getByText('Ground')).toBeTruthy()
+  })
+
   it('renders the barograph', async () => {
     render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
     await waitFor(() =>
@@ -296,6 +311,130 @@ describe('barograph', () => {
     )
     expect(container.querySelectorAll('.band')).toHaveLength(0)
     expect(container.querySelector('.alt-line')).toBeTruthy()
+  })
+
+  // --- terrain ---------------------------------------------------------
+
+  it('defaults to the terrain view and fills in the ground', () => {
+    expect(SERIES.terrain_source).not.toBe('none')
+    const { container } = render(<Barograph {...props} />)
+
+    expect(
+      screen.getByRole('button', { name: 'Terrain' }).getAttribute('aria-pressed'),
+    ).toBe('true')
+    const ground = container.querySelector('.terrain-fill')
+    expect(ground).toBeTruthy()
+    // A closed shape, so it reads as solid earth rather than a second line.
+    expect(ground!.getAttribute('d')).toMatch(/Z$/)
+  })
+
+  it('switches the reference without redrawing the same numbers', () => {
+    const { container } = render(<Barograph {...props} />)
+    const altPath = () => container.querySelector('.alt-line')!.getAttribute('d')
+
+    const asTerrain = altPath()
+    expect(screen.getByText('altitude (m)')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Above ground' }))
+    expect(screen.getByText('above ground (m)')).toBeTruthy()
+    expect(altPath()).not.toBe(asTerrain)
+
+    // The axis has to be rescaled to clearances, not altitudes. Plotting
+    // the wrong array would still draw a plausible-looking line, so check
+    // the numbers: these are heights above ground, a few hundred metres,
+    // not heights above the sea, which here are over a kilometre.
+    const ticks = [...container.querySelectorAll('.tick-y')].map((n) =>
+      Number(n.textContent),
+    )
+    expect(ticks.length).toBeGreaterThan(1)
+    expect(Math.max(...ticks)).toBeLessThan(900)
+    expect(Math.min(...ticks)).toBeLessThan(200)
+    // Above ground, the reference line is the ground itself.
+    expect(screen.getByText('ground')).toBeTruthy()
+    // And the silhouette is gone: in that view the ground *is* the axis.
+    expect(container.querySelector('.terrain-fill')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Above launch' }))
+    expect(screen.getByText('above launch (m)')).toBeTruthy()
+    expect(screen.getByText(/^launch \d+ m$/)).toBeTruthy()
+  })
+
+  it('reports the calibration residual rather than hiding it', () => {
+    expect(SERIES.terrain_closure_m).not.toBeNull()
+    render(<Barograph {...props} />)
+    expect(screen.getByText(/terrain closes [+-]?\d+ m at landing/)).toBeTruthy()
+  })
+
+  it('falls back to above-launch when a flight has no elevation data', () => {
+    const noTerrain: FlightSeries = {
+      ...SERIES,
+      terrain_source: 'none',
+      alt_msl_m: null,
+      ground_elev_m: SERIES.ground_elev_m.map(() => null),
+      agl_m: SERIES.agl_m.map(() => null),
+      terrain_closure_m: null,
+    }
+    const { container } = render(<Barograph {...props} series={noTerrain} />)
+
+    expect(
+      screen.getByRole('button', { name: 'Above launch' }).getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(container.querySelector('.terrain-fill')).toBeNull()
+    expect(container.querySelector('.alt-line')).toBeTruthy()
+    for (const name of ['Terrain', 'Above ground']) {
+      expect(
+        (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
+      ).toBe(true)
+    }
+  })
+
+  it('does not crash on a response that predates terrain', () => {
+    // A cached old payload has none of the terrain fields at all, so the
+    // guard has to check the arrays exist and not just the flag.
+    const legacy = { ...SERIES } as Record<string, unknown>
+    for (const key of [
+      'terrain_source', 'alt_msl_m', 'ground_elev_m', 'agl_m',
+      'terrain_closure_m', 'altitude_source',
+    ]) {
+      delete legacy[key]
+    }
+    const { container } = render(
+      <Barograph {...props} series={legacy as unknown as FlightSeries} />,
+    )
+    expect(container.querySelector('.alt-line')).toBeTruthy()
+    expect(container.querySelector('.terrain-fill')).toBeNull()
+  })
+
+  it('leaves a gap in the silhouette where elevation data is missing', () => {
+    const holed: FlightSeries = {
+      ...SERIES,
+      ground_elev_m: SERIES.ground_elev_m.map((v, i) =>
+        i > 100 && i < 140 ? null : v,
+      ),
+    }
+    const { container } = render(<Barograph {...props} series={holed} />)
+    const d = container.querySelector('.terrain-fill')!.getAttribute('d') ?? ''
+    // A second move command: the fill restarts after the gap rather than
+    // interpolating across ground nobody measured.
+    expect((d.match(/M/g) ?? []).length).toBeGreaterThan(1)
+  })
+
+  it('puts height above ground in the hover tooltip', () => {
+    const { container } = render(<Barograph {...props} />)
+    const svg = container.querySelector('svg')!
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 900, height: 300 }) as DOMRect
+    fireEvent.pointerMove(svg, { clientX: 400, clientY: 150 })
+
+    // Scoped to the tooltip: "Above ground" is also a mode button, and an
+    // unscoped query would pass on the button alone.
+    const tooltip = within(container.querySelector('.chart-tooltip') as HTMLElement)
+    // Read each value from beside its own label, so the assertion cannot
+    // be satisfied by some other row that happens to look like a height.
+    for (const label of ['Above ground', 'Ground']) {
+      const row = tooltip.getByText(label).closest('div') as HTMLElement
+      expect(row.querySelector('dd')!.textContent).toMatch(/^-?\d+ m$/)
+    }
   })
 })
 

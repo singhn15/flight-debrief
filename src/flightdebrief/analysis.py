@@ -22,6 +22,13 @@ from .parser import (
 )
 from .segments import Segments, compute_segments
 from .series import DerivedSeries, compute_series
+from .terrain import (
+    ElevationModel,
+    TerrainProfile,
+    TerrainSummary,
+    profile as terrain_profile,
+    summarise as summarise_terrain,
+)
 from .trim import Trim, detect_trim
 from .wind import WindEstimate, estimate_wind
 
@@ -46,6 +53,7 @@ class Analysis:
     segments: Segments
     opportunities: Opportunities
     wind: WindEstimate
+    terrain: TerrainSummary
 
     # Retained for callers that want the raw series (e.g. future charting);
     # excluded from JSON output, which would otherwise be megabytes.
@@ -53,9 +61,10 @@ class Analysis:
     airborne_fixes: FixSeries
     airborne_series: DerivedSeries
     trim: Trim
+    terrain_profile: TerrainProfile
 
 
-def _choose_altitude_source(fixes: FixSeries) -> tuple[FixSeries, str]:
+def choose_altitude_source(fixes: FixSeries) -> tuple[FixSeries, str]:
     """Pick the altitude series everything vertical will be computed from.
 
     Pressure altitude is preferred because it is smoother, but some logs
@@ -75,12 +84,24 @@ def _choose_altitude_source(fixes: FixSeries) -> tuple[FixSeries, str]:
     return replace(fixes, pressure_alt_m=fixes.gnss_alt_m.copy()), "gnss"
 
 
-def analyze(path: str | Path, config: Config | None = None) -> Analysis:
-    """Run the full analysis pipeline over one IGC file."""
+def analyze(
+    path: str | Path,
+    config: Config | None = None,
+    elevation: ElevationModel | None = None,
+) -> Analysis:
+    """Run the full analysis pipeline over one IGC file.
+
+    `elevation` supplies ground elevation for the height-above-ground
+    figures. The default is a cache-only model that never reaches the
+    network, so analysing a file is always a local, predictable operation;
+    `store.import_flight` passes a fetching model instead, which makes
+    import the one step that downloads anything.
+    """
     config = config or Config()
+    elevation = elevation or ElevationModel(allow_fetch=False)
     flight = parse_igc(path)
 
-    fixes, altitude_source = _choose_altitude_source(flight.fixes)
+    fixes, altitude_source = choose_altitude_source(flight.fixes)
 
     # Trim is detected on the full-file series, then every metric is
     # recomputed on the airborne slice so smoothing windows don't reach back
@@ -96,6 +117,14 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         airborne, series, config, metrics.baseline_sink_ms
     )
     wind = estimate_wind(airborne, series, segments.turns, config)
+
+    # Terrain is calibrated on the whole file, which is where the ground
+    # time at each end lives, then sliced to the airborne window.
+    full_terrain = terrain_profile(
+        flight.fixes, elevation, had_ground_time=not trim.fell_back
+    )
+    air_terrain = full_terrain.slice(trim.launch_idx, trim.landing_idx)
+    terrain = summarise_terrain(air_terrain, airborne, config)
 
     warnings: list[str] = []
     baro = altitude_source == "pressure"
@@ -130,6 +159,7 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         warnings.append(
             f"{flight.n_lines_skipped} malformed B record(s) skipped while parsing."
         )
+    warnings.extend(full_terrain.warnings)
 
     return Analysis(
         source_file=Path(flight.source_path).name,
@@ -148,8 +178,10 @@ def analyze(path: str | Path, config: Config | None = None) -> Analysis:
         segments=segments,
         opportunities=opportunities,
         wind=wind,
+        terrain=terrain,
         flight=flight,
         airborne_fixes=airborne,
         airborne_series=series,
         trim=trim,
+        terrain_profile=air_terrain,
     )

@@ -31,7 +31,16 @@ if ! curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
     sleep 1
   done
 fi
-trap '[ -n "$started" ] && kill "$started" 2>/dev/null || true' EXIT
+# `uv run` spawns the server as a child, so killing the wrapper alone
+# leaves uvicorn holding the port -- which is how stray servers survive a
+# screenshot run. Take the children first, then the wrapper.
+cleanup() {
+  [ -n "$started" ] || return 0
+  pkill -P "$started" 2>/dev/null || true
+  kill "$started" 2>/dev/null || true
+  wait "$started" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 shoot() {  # name, route, theme
   local name="$1" route="$2" theme="${3:-}"

@@ -895,10 +895,24 @@
     ]
   },
   "source_file": "nishant.20260513-110436.igc",
+  "terrain": {
+    "agl_at_3min_m": 60.6644,
+    "altitude_channel": "gnss",
+    "closure_error_m": 59.7432,
+    "coverage": 1.0,
+    "landing_elev_m": 798.0,
+    "launch_elev_m": 1640.4616,
+    "max_agl_m": 248.8416,
+    "median_agl_m": 137.9902,
+    "min_agl_m": 0.0,
+    "offset_m": 0.544,
+    "source": "srtm-1arcsec"
+  },
   "trim_fell_back": false,
   "warnings": [
     "This log has no usable pressure altitude, so every height and climb figure here comes from GPS altitude instead. GPS height is noisier than a barometer, so treat the vario-derived numbers (climb rates, lift encounters, glide ratio) as rough.",
-    "Wind is poorly constrained on this flight (1 circles to measure drift from) -- treat it as a hint, not a measurement."
+    "Wind is poorly constrained on this flight (1 circles to measure drift from) -- treat it as a hint, not a measurement.",
+    "Height above ground closes +60 m out at landing, which is more than this method should drift -- most likely the flight did not end on the ground, or ended somewhere the elevation model has wrong. Treat terrain clearance on this flight as approximate."
   ],
   "wind": {
     "circle_drifts": [

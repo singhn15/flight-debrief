@@ -1025,6 +1025,19 @@
     ]
   },
   "source_file": "nishant.20261202-125839.igc",
+  "terrain": {
+    "agl_at_3min_m": 102.2056,
+    "altitude_channel": "gnss",
+    "closure_error_m": 1.0972,
+    "coverage": 1.0,
+    "landing_elev_m": 796.0984,
+    "launch_elev_m": 1749.6136,
+    "max_agl_m": 273.2528,
+    "median_agl_m": 114.8488,
+    "min_agl_m": 37.444,
+    "offset_m": -1.084,
+    "source": "srtm-1arcsec"
+  },
   "trim_fell_back": false,
   "warnings": [],
   "wind": {

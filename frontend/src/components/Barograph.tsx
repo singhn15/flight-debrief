@@ -4,6 +4,20 @@
  * names it. The overlays each get a labelled legend entry, since those do
  * carry identity by colour.
  *
+ * Three vertical references, because each answers a different question:
+ *
+ *   terrain  absolute altitude with the ground filled in underneath. The
+ *            only view that shows clearance and the shape of the hill at
+ *            once, so it is the default wherever elevation data exists.
+ *   launch   height relative to the launch point, which is what a pilot
+ *            judges a climb against in the air.
+ *   ground   height above the terrain directly below, the number that
+ *            decides whether a glide is committing.
+ *
+ * Terrain is drawn as a filled silhouette in a desaturated earth neutral
+ * rather than a series colour: it is the backdrop the flight happened over,
+ * not another line competing for identity.
+ *
  * Inline SVG rather than a charting library: the shapes here are simple and
  * the overlay bands need exact control over how they align with the line.
  */
@@ -15,6 +29,46 @@ import './charts.css'
 
 const PAD = { top: 14, right: 16, bottom: 28, left: 52 }
 const HEIGHT = 300
+
+export type HeightMode = 'terrain' | 'launch' | 'ground'
+
+const MODE_LABELS: Record<HeightMode, string> = {
+  terrain: 'Terrain',
+  launch: 'Above launch',
+  ground: 'Above ground',
+}
+
+const AXIS_LABELS: Record<HeightMode, string> = {
+  terrain: 'altitude (m)',
+  launch: 'above launch (m)',
+  ground: 'above ground (m)',
+}
+
+/** Completes the sentence "Height against time, ...". The label keeps that
+ *  stable opening in every mode so it names the chart rather than whichever
+ *  reference happens to be selected. */
+const MODE_DESCRIPTIONS: Record<HeightMode, string> = {
+  terrain: 'as altitude above sea level, with ground elevation filled in below',
+  launch: 'relative to the launch height',
+  ground: 'as height above the ground directly below',
+}
+
+/** Does this flight have the elevation data the terrain views need?
+ *
+ * Checks the arrays are really there rather than trusting the flag: a
+ * response from an older build carries neither, and `undefined !== 'none'`
+ * would otherwise read as "terrain available" and crash on the first
+ * array access.
+ */
+function hasTerrain(series: FlightSeries): boolean {
+  return (
+    series.terrain_source !== undefined &&
+    series.terrain_source !== 'none' &&
+    Array.isArray(series.alt_msl_m) &&
+    Array.isArray(series.ground_elev_m) &&
+    Array.isArray(series.agl_m)
+  )
+}
 
 interface Band {
   from: number
@@ -43,6 +97,15 @@ export function Barograph({
   const [cursor, setCursor] = useState<number | null>(null)
   const [width, setWidth] = useState(900)
 
+  const terrainAvailable = hasTerrain(series)
+  const [mode, setMode] = useState<HeightMode>(
+    terrainAvailable ? 'terrain' : 'launch',
+  )
+  // A flight with no elevation data cannot show either terrain view, so
+  // fall back rather than render an empty chart.
+  const activeMode: HeightMode =
+    !terrainAvailable && mode !== 'launch' ? 'launch' : mode
+
   const wrapRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
@@ -59,13 +122,32 @@ export function Barograph({
     const innerW = width - PAD.left - PAD.right
     const innerH = HEIGHT - PAD.top - PAD.bottom
     const xs = series.elapsed_s
-    const ys = series.alt_m
     const tMax = xs[xs.length - 1] || 1
-    const lo = Math.min(...ys)
-    const hi = Math.max(...ys)
+
+    // The trace, and the ground beneath it where the mode shows ground.
+    const msl = series.alt_msl_m
+    const launchAltRaw = series.alt_m[0]
+    const ys: number[] =
+      activeMode === 'terrain' && msl
+        ? msl.map((v, i) => v ?? series.alt_m[i] + (msl[0] ?? 0) - series.alt_m[0])
+        : activeMode === 'ground'
+          ? series.agl_m.map((v) => v ?? 0)
+          : series.alt_m.map((v) => v - launchAltRaw)
+
+    // In terrain mode the vertical extent has to cover the ground as well
+    // as the glider, or the hill is clipped off the bottom of the frame.
+    const groundVals: number[] =
+      activeMode === 'terrain'
+        ? series.ground_elev_m.filter((v): v is number => v !== null)
+        : []
+
+    const lo = Math.min(...ys, ...groundVals)
+    const hi = Math.max(...ys, ...groundVals)
     const span = Math.max(hi - lo, 20)
     const padY = span * 0.08
-    const yLo = lo - padY
+    // Terrain mode pads only the top: the fill is meant to run to the
+    // bottom edge of the frame, the way ground does.
+    const yLo = activeMode === 'terrain' ? lo : lo - padY
     const yHi = hi + padY
 
     const x = (t: number) => PAD.left + (t / tMax) * innerW
@@ -76,8 +158,31 @@ export function Barograph({
       .map((t, i) => `${i === 0 ? 'M' : 'L'}${x(t).toFixed(1)},${y(ys[i]).toFixed(1)}`)
       .join('')
 
-    // Launch altitude reference: the line everything is judged against.
-    const launchY = y(ys[0])
+    // The reference line everything is judged against. In the above-ground
+    // view that is the ground itself, at zero, not the launch height.
+    const launchY = y(activeMode === 'ground' ? 0 : ys[0])
+
+    // Terrain silhouette: the ground profile, closed down to the frame's
+    // bottom edge so it reads as solid earth rather than another line.
+    let terrainPath: string | null = null
+    if (activeMode === 'terrain') {
+      const pts: string[] = []
+      let open = false
+      series.ground_elev_m.forEach((g, i) => {
+        if (g === null) {
+          open = false
+          return
+        }
+        pts.push(`${open ? 'L' : 'M'}${x(xs[i]).toFixed(1)},${y(g).toFixed(1)}`)
+        open = true
+      })
+      if (pts.length > 1) {
+        const floor = (PAD.top + innerH).toFixed(1)
+        const lastX = x(xs[xs.length - 1]).toFixed(1)
+        const firstX = x(xs[0]).toFixed(1)
+        terrainPath = `${pts.join('')}L${lastX},${floor}L${firstX},${floor}Z`
+      }
+    }
 
     const ticks: { value: number; y: number }[] = []
     const stepCandidates = [50, 100, 200, 250, 500, 1000]
@@ -96,8 +201,11 @@ export function Barograph({
       xTicks.push({ value: m * 60, x: x(m * 60) })
     }
 
-    return { x, y, path, innerW, innerH, yLo, yHi, tMax, ticks, xTicks, launchY }
-  }, [series, width])
+    return {
+      x, y, path, innerW, innerH, yLo, yHi, tMax, ticks, xTicks, launchY,
+      ys, terrainPath,
+    }
+  }, [series, width, activeMode])
 
   // Segment indices are into the full airborne series; source_index maps the
   // decimated chart samples back onto it.
@@ -200,6 +308,35 @@ export function Barograph({
 
   return (
     <div className="chart-wrap" ref={wrapRef}>
+      {/* Filters sit in one row above the chart. */}
+      <div className="height-modes" role="group" aria-label="Height reference">
+        {(Object.keys(MODE_LABELS) as HeightMode[]).map((key) => {
+          const disabled = key !== 'launch' && !terrainAvailable
+          return (
+            <button
+              key={key}
+              type="button"
+              className="height-mode"
+              aria-pressed={activeMode === key}
+              disabled={disabled}
+              title={
+                disabled
+                  ? 'No elevation data for this flight — re-import it to add terrain'
+                  : undefined
+              }
+              onClick={() => setMode(key)}
+            >
+              {MODE_LABELS[key]}
+            </button>
+          )
+        })}
+        {terrainAvailable && series.terrain_closure_m !== null && (
+          <span className="terrain-note">
+            terrain closes {series.terrain_closure_m > 0 ? '+' : ''}
+            {series.terrain_closure_m.toFixed(0)} m at landing
+          </span>
+        )}
+      </div>
       <svg
         ref={svgRef}
         className="chart"
@@ -207,7 +344,11 @@ export function Barograph({
         width="100%"
         height={HEIGHT}
         role="img"
-        aria-label={`Height against time. Launch at ${launchAlt.toFixed(0)} metres, ${bands.filter((b) => b.kind === 'turn').length} turns marked.`}
+        aria-label={
+          `Height against time, ${MODE_DESCRIPTIONS[activeMode]}. ` +
+          `Launch at ${launchAlt.toFixed(0)} metres, ` +
+          `${bands.filter((b) => b.kind === 'turn').length} turns marked.`
+        }
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
       >
@@ -267,6 +408,14 @@ export function Barograph({
             )
           })}
 
+          {/* The ground goes over the bands, not under them. A turn
+              happened in the air, so its band has no business showing
+              through the hillside -- and painting earth over the band
+              edges is what makes the silhouette read as solid. */}
+          {plot.terrainPath && (
+            <path d={plot.terrainPath} className="terrain-fill" />
+          )}
+
           {/* Launch height reference */}
           <line
             x1={PAD.left}
@@ -285,7 +434,21 @@ export function Barograph({
           className="ref-label"
           textAnchor="end"
         >
-          launch {launchAlt.toFixed(0)} m
+          {activeMode === 'ground'
+            ? 'ground'
+            : activeMode === 'terrain'
+              ? `launch ${(series.alt_msl_m?.[0] ?? launchAlt).toFixed(0)} m`
+              : `launch ${launchAlt.toFixed(0)} m`}
+        </text>
+
+        {/* The y axis means something different in each mode, so it is
+            labelled rather than left to be inferred from the numbers. */}
+        <text
+          x={PAD.left}
+          y={PAD.top - 4}
+          className="axis-title"
+        >
+          {AXIS_LABELS[activeMode]}
         </text>
 
         {/* Axis */}
@@ -308,7 +471,7 @@ export function Barograph({
             />
             <circle
               cx={plot.x(series.elapsed_s[activeIdx])}
-              cy={plot.y(series.alt_m[activeIdx])}
+              cy={plot.y(plot.ys[activeIdx])}
               r={4.5}
               className="cursor-dot"
             />
@@ -323,10 +486,23 @@ export function Barograph({
           rows={[
             ['Time', elapsed(series.elapsed_s[activeIdx])],
             ['Height', metres(series.alt_m[activeIdx])],
-            [
-              'vs launch',
-              metres(series.alt_m[activeIdx] - launchAlt),
-            ],
+            ['vs launch', metres(series.alt_m[activeIdx] - launchAlt)],
+            ...(terrainAvailable
+              ? ([
+                  [
+                    'Above ground',
+                    series.agl_m[activeIdx] === null
+                      ? 'no data'
+                      : metres(series.agl_m[activeIdx] as number),
+                  ],
+                  [
+                    'Ground',
+                    series.ground_elev_m[activeIdx] === null
+                      ? 'no data'
+                      : metres(series.ground_elev_m[activeIdx] as number),
+                  ],
+                ] as [string, string][])
+              : []),
             ['Vario', vario(series.vario_ms[activeIdx])],
             ['Speed', `${series.speed_kmh[activeIdx].toFixed(0)} km/h`],
           ]}

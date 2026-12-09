@@ -85,6 +85,7 @@ lift_segment_min_duration_s = 12.0
 | Launch area | time spent near launch, height relative to launch at 3 minutes, actual airtime against a pure glide at the measured sink rate |
 | Wind | measured from the drift of successive circles, with a whole-flight fit as an independent cross-check and a confidence level |
 | Lift opportunities | every encounter with rising air, split into lift that was worked and lift that was flown through, plus the share converted |
+| Terrain | ground elevation under the whole track, height above it, the lowest point away from launch and landing, and the calibration's own closing error |
 
 Plus a per-minute table bucketed by minutes since takeoff.
 
@@ -142,6 +143,45 @@ Two limits that shape how much to trust it:
 - **It maps where thermals were contacted**, which is downwind of whatever
   triggered them. Correcting for that needs height above terrain, which
   this project does not have yet.
+
+### Height above the ground
+
+An IGC file records pressure altitude and GPS altitude. Neither knows what
+is underneath the glider, and the format has no AGL field, so height above
+ground has to be reconstructed from an elevation model. This uses SRTM at
+1 arc-second, one degree square per tile, cached under
+`~/.cache/flightdebrief/terrain` (override with `FLIGHTDEBRIEF_TERRAIN_CACHE`).
+A season flown from one site is a single 19 MB download.
+
+`import` is the only command that fetches anything. Analysis and the web app
+read the cache and never touch the network, so a page request cannot block
+on a download; a flight analysed with a cold cache reports its terrain
+figures as unavailable rather than guessing.
+
+**Nothing here trusts the absolute numbers.** Pressure altitude sits on the
+1013.25 hPa datum rather than the day's QNH, GPS altitude sits on the WGS84
+ellipsoid rather than the geoid the model uses, and the model itself reads
+tens of metres out in steep ground. What *is* known is that the pilot was
+standing on the ground before launch, so the recorded altitude is shifted by
+one constant that puts the pre-launch fixes at the model's launch elevation.
+That absorbs all four errors at once.
+
+The landing is then left as a free check. With the offset fitted only at
+launch, height above ground at touchdown should come out near zero, and
+`closure_error_m` says how near — reported in the app rather than corrected.
+Fitting both an offset and a scale to the two ends would drive the residual
+to zero by construction, and a number that is zero by construction measures
+nothing. Across the 28 flights here the residual has a median of −0.3 m and
+an absolute median of 7.3 m.
+
+That check also settled which altitude channel to use. Calibrated the same
+way, the barometric channel closed 44 m out while the geometric channel
+closed 7 m out, and solving the barometric residual back for temperature
+gave a median 23.6 °C at the valley floor — a plausible Pokhara winter
+afternoon, not a fitted fudge. So the discrepancy really is the
+standard-atmosphere assumption: pressure altitude is kept for climb rates,
+where its smoothness matters and a drifting datum cancels, and GPS altitude
+supplies absolute height, where it does not.
 
 ## Design notes
 
@@ -236,9 +276,25 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 343 tests
-cd frontend && npm test            # frontend: 78 tests
+uv run pytest                      # Python: 372 tests
+cd frontend && npm test            # frontend: 87 tests
 ```
+
+### Regenerating captured data
+
+Two sets of committed files are captured rather than written by hand, and
+both have a deliberate regeneration step:
+
+```bash
+uv run python scripts/freeze_golden.py           # review what moved
+uv run python scripts/freeze_golden.py --write   # accept the new numbers
+uv run python scripts/capture_fixtures.py        # frontend test fixtures
+```
+
+The frontend fixtures are verbatim API responses, which is what lets the
+component tests catch what a type declaration cannot — a field that really
+comes back null, an empty array where the UI assumed a row. Recapture them
+after any change to a response shape rather than editing the JSON.
 
 ### Looking at the frontend
 
@@ -295,11 +351,10 @@ street and satellite as alternates) and a fullscreen control.
 
 Still to come:
 
-- **Terrain elevation model** — every height in the app is currently height
-  above launch. A real elevation model would give height above ground, which
-  is the number that actually matters when deciding whether to commit to a
-  glide, and it would let the lift map correct each sample for the terrain
-  underneath it instead of pooling raw positions.
+- **Terrain on the lift map** — the elevation model is in (see *Height above
+  the ground*), but the lift map still pools raw positions. Binning by height
+  above ground rather than by altitude would separate a thermal trigger on a
+  spur from the same coordinates crossed 400 m higher.
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).

@@ -352,6 +352,19 @@
     ]
   },
   "source_file": "nishant.20261109-132055.igc",
+  "terrain": {
+    "agl_at_3min_m": 189.6696,
+    "altitude_channel": "gnss",
+    "closure_error_m": -4.4984,
+    "coverage": 1.0,
+    "landing_elev_m": 797.1056,
+    "launch_elev_m": 1644.76,
+    "max_agl_m": 323.0216,
+    "median_agl_m": 163.62,
+    "min_agl_m": 63.5016,
+    "offset_m": -8.4984,
+    "source": "srtm-1arcsec"
+  },
   "trim_fell_back": false,
   "warnings": [
     "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
