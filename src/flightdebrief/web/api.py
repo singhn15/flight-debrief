@@ -197,10 +197,12 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
     }
 
 
-# Pooling the whole logbook means re-parsing every IGC file, a few seconds
-# for a season. Cached in process, keyed on the parameters and on how many
-# flights are stored, so an import invalidates it.
-_heatmap_cache: dict[tuple, object] = {}
+# Pooling the logbook re-parses every IGC file -- seconds for a season --
+# while binning the result onto a grid costs milliseconds. So the *pooled
+# samples* are what gets cached, not the finished grid: changing the square
+# size or the confidence bar then re-bins instantly instead of re-reading
+# every flight. Keyed on the flight count, so an import invalidates it.
+_pooled_cache: dict[int, heatmap_mod.PooledSamples] = {}
 
 
 @app.get(f"{API_PREFIX}/heatmap")
@@ -214,20 +216,22 @@ def get_heatmap(
 
     with db() as conn:
         n_flights = conn.execute("SELECT COUNT(*) AS n FROM flights").fetchone()["n"]
-        key = (cell_m, min_flights, n_flights)
-        cached = _heatmap_cache.get(key)
-        if cached is None:
-            result = heatmap_mod.compute_heatmap(
-                conn, load_config(), cell_m=cell_m, min_flights=min_flights
-            )
-            payload = asdict(result)
-            payload["bounds"] = result.bounds
-            # One entry per parameter set is plenty; clear rather than grow.
-            if len(_heatmap_cache) > 8:
-                _heatmap_cache.clear()
-            _heatmap_cache[key] = payload
-            cached = payload
-    return cached  # type: ignore[return-value]
+        pooled = _pooled_cache.get(n_flights)
+        if pooled is None:
+            pooled = heatmap_mod.collect_samples(conn, load_config())
+            _pooled_cache.clear()  # only the current logbook is worth holding
+            _pooled_cache[n_flights] = pooled
+        result = heatmap_mod.compute_heatmap(
+            conn,
+            load_config(),
+            cell_m=cell_m,
+            min_flights=min_flights,
+            samples=pooled,
+        )
+
+    payload = asdict(result)
+    payload["bounds"] = result.bounds
+    return payload
 
 
 @app.get(f"{API_PREFIX}/trends")

@@ -109,6 +109,31 @@ class Heatmap:
 
 
 @dataclass
+class PooledSamples:
+    """Every flight's air-relative lift, pooled into flat arrays.
+
+    This is the expensive artefact: producing it means re-parsing and
+    re-analysing every IGC file, a few seconds for a season. Binning it
+    onto a grid afterwards takes about ten milliseconds, so this is what
+    callers should hold onto and reuse across different grid settings.
+    """
+
+    lat: np.ndarray
+    lon: np.ndarray
+    lift: np.ndarray
+    dt: np.ndarray
+    alt: np.ndarray
+    flight_index: np.ndarray
+    n_flights: int
+    climb_starts: list[ClimbStart]
+    median_lift_ms: float
+    warnings: list[str]
+
+    def __len__(self) -> int:
+        return len(self.lat)
+
+
+@dataclass
 class _FlightSamples:
     """One flight reduced to what the grid needs."""
 
@@ -240,27 +265,20 @@ def build_grid(
     return cells, below
 
 
-def compute_heatmap(
-    conn: sqlite3.Connection,
-    config: Config | None = None,
-    cell_m: float = DEFAULT_CELL_M,
-    min_flights: int = DEFAULT_MIN_FLIGHTS,
-) -> Heatmap:
-    """Pool every stored flight into a grid of air-relative lift.
+def collect_samples(
+    conn: sqlite3.Connection, config: Config | None = None
+) -> PooledSamples:
+    """Re-read every stored flight and pool its air-relative lift.
 
-    Re-reads the IGC files, because the grid needs fix-level data that the
-    database deliberately does not store. At a few seconds for a season
-    that is fine for an on-demand call behind a cache.
+    The slow part of the whole feature. Hold the result and re-bin it
+    rather than calling this again for a different grid size.
     """
     config = config or Config()
-    records = store.list_flights(conn)
-
     collected: list[_FlightSamples] = []
-    dates: list[str | None] = []
     missing_files = 0
     gnss_flights = 0
 
-    for record in records:
+    for record in store.list_flights(conn):
         full = store.get_flight(conn, record["id"])
         if full is None:
             continue
@@ -278,7 +296,6 @@ def compute_heatmap(
         if samples.altitude_source == "gnss":
             gnss_flights += 1
         collected.append(samples)
-        dates.append(record.get("flight_date"))
 
     warnings: list[str] = []
     if missing_files:
@@ -292,6 +309,53 @@ def compute_heatmap(
         )
 
     if not collected:
+        empty = np.array([])
+        return PooledSamples(
+            lat=empty,
+            lon=empty,
+            lift=empty,
+            dt=empty,
+            alt=empty,
+            flight_index=empty,
+            n_flights=0,
+            climb_starts=[],
+            median_lift_ms=0.0,
+            warnings=warnings or ["No flights available to map."],
+        )
+
+    lift = np.concatenate([s.lift for s in collected])
+    return PooledSamples(
+        lat=np.concatenate([s.lat for s in collected]),
+        lon=np.concatenate([s.lon for s in collected]),
+        lift=lift,
+        dt=np.concatenate([s.dt for s in collected]),
+        alt=np.concatenate([s.alt for s in collected]),
+        flight_index=np.concatenate(
+            [np.full(len(s.lat), i, dtype=np.int32) for i, s in enumerate(collected)]
+        ),
+        n_flights=len(collected),
+        climb_starts=[c for s in collected for c in s.climb_starts],
+        median_lift_ms=float(np.median(lift)),
+        warnings=warnings,
+    )
+
+
+def compute_heatmap(
+    conn: sqlite3.Connection,
+    config: Config | None = None,
+    cell_m: float = DEFAULT_CELL_M,
+    min_flights: int = DEFAULT_MIN_FLIGHTS,
+    samples: PooledSamples | None = None,
+) -> Heatmap:
+    """Bin pooled lift onto a grid over the site.
+
+    Pass `samples` to reuse an earlier pooling: binning costs milliseconds
+    where pooling costs seconds, so a caller changing grid settings should
+    never pay for the pooling twice.
+    """
+    pooled = samples if samples is not None else collect_samples(conn, config)
+
+    if pooled.n_flights == 0:
         return Heatmap(
             cells=[],
             climb_starts=[],
@@ -302,33 +366,29 @@ def compute_heatmap(
             total_hours=0.0,
             n_cells_below_threshold=0,
             median_lift_ms=0.0,
-            warnings=warnings or ["No flights available to map."],
+            warnings=pooled.warnings,
         )
 
-    lat = np.concatenate([s.lat for s in collected])
-    lon = np.concatenate([s.lon for s in collected])
-    lift = np.concatenate([s.lift for s in collected])
-    dt = np.concatenate([s.dt for s in collected])
-    alt = np.concatenate([s.alt for s in collected])
-    flight_index = np.concatenate(
-        [np.full(len(s.lat), i, dtype=np.int32) for i, s in enumerate(collected)]
-    )
-
     cells, below = build_grid(
-        lat, lon, lift, dt, alt, flight_index, cell_m, min_flights
+        pooled.lat,
+        pooled.lon,
+        pooled.lift,
+        pooled.dt,
+        pooled.alt,
+        pooled.flight_index,
+        cell_m,
+        min_flights,
     )
-
-    climb_starts = [s for samples in collected for s in samples.climb_starts]
 
     return Heatmap(
         cells=cells,
-        climb_starts=climb_starts,
+        climb_starts=pooled.climb_starts,
         cell_m=cell_m,
         min_flights=min_flights,
-        n_flights=len(collected),
-        n_samples=int(len(lat)),
-        total_hours=float(dt.sum()) / 3600.0,
+        n_flights=pooled.n_flights,
+        n_samples=len(pooled),
+        total_hours=float(pooled.dt.sum()) / 3600.0,
         n_cells_below_threshold=below,
-        median_lift_ms=float(np.median(lift)),
-        warnings=warnings,
+        median_lift_ms=pooled.median_lift_ms,
+        warnings=pooled.warnings,
     )

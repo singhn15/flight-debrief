@@ -33,18 +33,21 @@ cd frontend && npm run dev          # terminal 2, http://localhost:5173
 
 ## The CLI
 
+Two commands. Everything you read lives in the web app.
+
 ```bash
-uv run flightdebrief analyze raw-igc/<flight>.igc    # text report
-uv run flightdebrief analyze <flight>.igc --json     # machine-readable
-uv run flightdebrief import raw-igc/                 # analyse and store
-uv run flightdebrief list                            # stored flights
-uv run flightdebrief trends                          # metrics over time
-uv run flightdebrief heatmap                         # where you find lift
+uv run flightdebrief serve           # run the web app (Ctrl+C to stop)
+uv run flightdebrief import raw-igc/ # analyse flights and store them
 ```
 
-Inside Claude Code, `/flight-debrief <path.igc>` runs the analysis and
-narrates it. The skill only reads the CLI's JSON — it never computes a
-number itself.
+`import` is also available from the web app's "Scan for new flights"
+button; it stays on the command line for bootstrapping a logbook before a
+browser is open, and because it is the piece worth putting in a script.
+
+The CLI used to carry text versions of the flight report, the logbook, the
+trends and the lift map. That meant two renderers for every view and two
+places a number could be formatted differently — the glide-ratio precision
+bug lived in exactly that gap. One interface now.
 
 ## Configuration
 
@@ -124,6 +127,12 @@ disproportionate time circling in rising air, so the pooled median is
 positive (+0.17 m/s on this logbook) and a zero midpoint would paint almost
 the whole site as lift. Centred on the median, a square answers the useful
 question: is this air better or worse than typical here?
+
+Pooling re-reads every IGC file, which takes a few seconds for a season,
+while binning the result onto a grid takes about ten milliseconds. The
+*pooled samples* are what gets cached, so the first open of the Lift map
+waits once and every change of square size or confidence bar after that is
+instant.
 
 Two limits that shape how much to trust it:
 
@@ -206,10 +215,10 @@ src/flightdebrief/
   heatmap.py       lift pooled across flights onto a grid
   wind.py          grid-search fit + circle-drift cross-check
   analysis.py      the pipeline: file in, one Analysis out
-  report.py        text and JSON rendering
+  report.py        JSON serialisation
   store.py         SQLite persistence and trend queries
   web/api.py       JSON API; serves the built frontend
-  cli.py           argparse entry point
+  cli.py           serve and import
 
 frontend/src/
   api.ts                     typed client
@@ -227,7 +236,7 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 354 tests
+uv run pytest                      # Python: 343 tests
 cd frontend && npm test            # frontend: 78 tests
 ```
 
