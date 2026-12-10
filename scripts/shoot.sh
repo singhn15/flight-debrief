@@ -8,6 +8,10 @@
 #   ./scripts/shoot.sh                      # all views, light and dark
 #   ./scripts/shoot.sh '#/flights/12'       # one route
 #
+# A view that degrades to "there is no data for this" is worth shooting in
+# that state too, which needs a route argument against an empty database --
+# the default run only ever sees the full logbook.
+#
 # Output goes to .screenshots/ (gitignored).
 set -euo pipefail
 
@@ -73,4 +77,6 @@ echo "shooting:"
 shoot list   ""
 shoot detail "#/flights/$first"
 shoot trends "#/trends"
+shoot polar  "#/polar"
 shoot detail-light "#/flights/$first" light
+shoot polar-light "#/polar" light

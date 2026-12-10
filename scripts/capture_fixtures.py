@@ -78,6 +78,7 @@ def main() -> int:
             ),
             "trends.json": "/api/trends",
             "heatmap.json": "/api/heatmap",
+            "polar.json": "/api/polar",
         }
 
         OUT.mkdir(parents=True, exist_ok=True)

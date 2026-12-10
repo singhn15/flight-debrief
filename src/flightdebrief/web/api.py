@@ -27,12 +27,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import heatmap as heatmap_mod
+from .. import polar as polar_mod
 from .. import store
 from .. import terrain as terrain_mod
 from ..analysis import analyze, choose_altitude_source
 from ..config import Config
 from ..parser import parse_igc
-from ..report import to_dict
+from ..report import clean_json, to_dict
 from ..series import compute_series
 from ..trim import detect_trim
 
@@ -278,6 +279,36 @@ def get_heatmap(
     payload = asdict(result)
     payload["bounds"] = result.bounds
     return payload
+
+
+# Same caching bargain as the heatmap above: pooling re-analyses every
+# flight, which takes a few seconds for a season, while everything the view
+# does with the result is instant. Keyed on the flight count, so an import
+# invalidates it.
+_polar_cache: dict[int, polar_mod.PooledPolar] = {}
+
+
+@app.get(f"{API_PREFIX}/polar")
+def get_polar() -> dict:
+    """Sink against airspeed, from whichever flights were flown in still air.
+
+    Returns every flight, rejected ones included. A detector that found calm
+    air on a boomy day would be broken, so the rejections are the evidence
+    that it is not, and the view shows them rather than hiding them behind
+    the result.
+    """
+    with db() as conn:
+        n_flights = conn.execute("SELECT COUNT(*) AS n FROM flights").fetchone()["n"]
+        result = _polar_cache.get(n_flights)
+        if result is None:
+            result = polar_mod.pool_polar(conn, load_config())
+            _polar_cache.clear()  # only the current logbook is worth holding
+            _polar_cache[n_flights] = result
+
+    # asdict keeps NaN, which is not valid JSON; the report module's cleaner
+    # is the one place that conversion is defined, so reuse it rather than
+    # writing a second rule for what an uncomputable number serialises to.
+    return clean_json(result)
 
 
 @app.get(f"{API_PREFIX}/trends")

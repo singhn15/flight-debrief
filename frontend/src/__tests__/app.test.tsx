@@ -20,11 +20,13 @@ import { FlightList } from '../pages/FlightList'
 import { FlightDetail } from '../pages/FlightDetail'
 import { Trends } from '../pages/Trends'
 import { LiftMap } from '../pages/LiftMap'
+import { Polar } from '../pages/Polar'
 import type {
   FlightDetail as Detail,
   FlightSeries,
   FlightSummary,
   Heatmap as HeatmapData,
+  Polar as PolarData,
   Trends as TrendsData,
 } from '../api'
 
@@ -35,6 +37,7 @@ import series from './fixtures/series.json'
 import seriesSledder from './fixtures/series-sledder.json'
 import trends from './fixtures/trends.json'
 import heatmapFixture from './fixtures/heatmap.json'
+import polarFixture from './fixtures/polar.json'
 
 const FLIGHTS = flights as unknown as FlightSummary[]
 const DETAIL = flightDetail as unknown as Detail
@@ -43,6 +46,7 @@ const SERIES = series as unknown as FlightSeries
 const SERIES_SLEDDER = seriesSledder as unknown as FlightSeries
 const TRENDS = trends as unknown as TrendsData
 const HEATMAP = heatmapFixture as unknown as HeatmapData
+const POLAR = polarFixture as unknown as PolarData
 
 /** Route /api/* to the captured fixtures. */
 function mockApi(overrides: Record<string, unknown> = {}) {
@@ -55,6 +59,7 @@ function mockApi(overrides: Record<string, unknown> = {}) {
         '/api/flights/12': DETAIL,
         '/api/flights/8': SLEDDER,
         '/api/trends': TRENDS,
+        '/api/polar': POLAR,
         ...(url.startsWith('/api/heatmap') ? { [url]: HEATMAP } : {}),
         '/api/health': { status: 'ok', flights: FLIGHTS.length, db: 'x', igc_dir: 'y' },
         ...overrides,
@@ -695,6 +700,137 @@ describe('trends', () => {
 
 // --- lift map ----------------------------------------------------------
 
+// --- polar -------------------------------------------------------------
+
+describe('polar', () => {
+  it('shows the measured point with its weight and uncertainty', async () => {
+    const { container } = render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    // Scoped to the headline tiles: 'Sink' and 'Airspeed' are also column
+    // headers further down, and the assertion is about the headline.
+    const stats = within(container.querySelector('.stat-grid') as HTMLElement)
+    expect(stats.getByText('Sink')).toBeTruthy()
+    expect(stats.getByText('Airspeed')).toBeTruthy()
+    expect(stats.getByText('Glide ratio')).toBeTruthy()
+    // A sink rate read at the wrong load is simply wrong, so the declared
+    // weight has to be on screen next to the number.
+    expect(stats.getByText('At all-up weight')).toBeTruthy()
+    expect(stats.getByText(`${POLAR.at_weight_kg.toFixed(0)} kg`)).toBeTruthy()
+  })
+
+  it('says the weight came from the pilot, not from the log', async () => {
+    expect(POLAR.wing_loading_kg_m2).toBeNull()
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    expect(screen.getByText(/no IGC field carries it/i)).toBeTruthy()
+  })
+
+  it('states that one glide is one point rather than a curve', async () => {
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    expect(screen.getByText(/one point on the polar, not a curve/i)).toBeTruthy()
+    // And nothing joins the marks on the chart.
+    expect(screen.getByText(/Nothing joins the marks/i)).toBeTruthy()
+  })
+
+  it('draws the points without a connecting path', async () => {
+    const { container } = render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    const chart = container.querySelector('svg.chart')
+    expect(chart).toBeTruthy()
+    // A <path> would be a fitted curve. There must not be one: the only
+    // marks are dots, error bars and the axis/grid lines.
+    expect(chart!.querySelectorAll('path')).toHaveLength(0)
+    expect(chart!.querySelectorAll('circle.polar-dot').length).toBeGreaterThan(0)
+  })
+
+  it('carries a labelled legend for both kinds of measurement', async () => {
+    // Identity is never colour alone, and a sink with no airspeed is a
+    // different kind of thing from a full point.
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    expect(screen.getByText('measured sink and airspeed')).toBeTruthy()
+    expect(screen.getByText('sink measured, airspeed unknown')).toBeTruthy()
+  })
+
+  it('reports the airmass error it measured across calm flights', async () => {
+    expect(POLAR.n_calm).toBeGreaterThan(1)
+    render(<Polar />)
+    await waitFor(() =>
+      expect(screen.getByText('The flights that qualified')).toBeTruthy(),
+    )
+    expect(screen.getByText(/largest uncertainty here/i)).toBeTruthy()
+  })
+
+  it('shows the rejected flights, which are the evidence it works', async () => {
+    const rejected = POLAR.flights.filter((f) => !f.is_calm)
+    expect(rejected.length).toBeGreaterThan(0)
+    render(<Polar />)
+    await waitFor(() =>
+      expect(
+        screen.getByText(`The ${rejected.length} flights that did not`),
+      ).toBeTruthy(),
+    )
+    expect(screen.getByText(/would be useless/i)).toBeTruthy()
+  })
+
+  it('re-weights the point on the square-root law', async () => {
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
+    const heavier = POLAR.at_weight_kg + 15
+    fireEvent.click(screen.getByRole('button', { name: `${heavier} kg` }))
+    const sink = POLAR.best_point!.sink_ms
+    const expected = sink * Math.sqrt(heavier / POLAR.at_weight_kg)
+    await waitFor(() =>
+      expect(screen.getByText(`${expected.toFixed(2)} m/s`)).toBeTruthy(),
+    )
+    // Heavier always sinks faster. A sign slip here would invert every
+    // re-weighted figure while still looking like a number.
+    expect(expected).toBeLessThan(sink)
+  })
+
+  it('explains what flight would produce a point when none has', async () => {
+    // The degradation that matters: no qualifying data must read as an
+    // explanation, never as an empty chart.
+    mockApi({
+      '/api/polar': {
+        ...POLAR,
+        n_calm: 0,
+        points: [],
+        best_point: null,
+        best_point_file: null,
+        sink_range_ms: null,
+        airmass_systematic_ms: null,
+        flights: POLAR.flights.map((f) => ({
+          ...f,
+          is_calm: false,
+          point: null,
+          reasons: f.reasons.length ? f.reasons : ['there was real lift in the air'],
+        })),
+      },
+    })
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('No polar yet')).toBeTruthy())
+    expect(
+      screen.getByText(/A polar point needs a deliberate smooth-air glide/i),
+    ).toBeTruthy()
+    expect(screen.queryByText('Measured sink')).toBeNull()
+    expect(document.querySelector('svg.chart')).toBeNull()
+  })
+
+  it('says so when there are no flights at all', async () => {
+    mockApi({ '/api/polar': { ...POLAR, n_flights: 0, flights: [], points: [] } })
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText('Nothing to measure yet')).toBeTruthy())
+  })
+
+  it('surfaces the caveats rather than burying them', async () => {
+    expect(POLAR.warnings.length).toBeGreaterThan(0)
+    render(<Polar />)
+    await waitFor(() => expect(screen.getByText(/read these first/i)).toBeTruthy())
+  })
+})
+
 describe('lift map', () => {
   it('summarises what went into the map', async () => {
     render(<LiftMap />)
@@ -780,6 +916,12 @@ describe('app shell', () => {
     window.location.hash = '#/lift'
     render(<App />)
     await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+  })
+
+  it('routes to the polar via the hash', async () => {
+    window.location.hash = '#/polar'
+    render(<App />)
+    await waitFor(() => expect(screen.getByText('Measured sink')).toBeTruthy())
   })
 
   it('offers all three theme choices', async () => {

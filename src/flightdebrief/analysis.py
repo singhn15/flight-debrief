@@ -20,6 +20,7 @@ from .parser import (
     parse_igc,
     recorder_type,
 )
+from .polar import FlightPolar, compute_polar
 from .segments import Segments, compute_segments
 from .series import DerivedSeries, compute_series
 from .terrain import (
@@ -54,6 +55,7 @@ class Analysis:
     opportunities: Opportunities
     wind: WindEstimate
     terrain: TerrainSummary
+    polar: FlightPolar
 
     # Retained for callers that want the raw series (e.g. future charting);
     # excluded from JSON output, which would otherwise be megabytes.
@@ -117,6 +119,12 @@ def analyze(
         airborne, series, config, metrics.baseline_sink_ms
     )
     wind = estimate_wind(airborne, series, segments.turns, config)
+    # The polar is computed per flight but is only useful pooled: one flight
+    # at best contributes one point. It lives here anyway so the calm verdict
+    # is frozen into the golden snapshots alongside everything else -- that
+    # is what turns "the detector still rejects the thermic days" into a
+    # regression test rather than a claim.
+    polar = compute_polar(airborne, series, segments, config)
 
     # Terrain is calibrated on the whole file, which is where the ground
     # time at each end lives, then sliced to the airborne window.
@@ -179,6 +187,7 @@ def analyze(
         opportunities=opportunities,
         wind=wind,
         terrain=terrain,
+        polar=polar,
         flight=flight,
         airborne_fixes=airborne,
         airborne_series=series,

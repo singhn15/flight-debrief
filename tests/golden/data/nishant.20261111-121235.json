@@ -290,6 +290,86 @@
     },
     "worked": []
   },
+  "polar": {
+    "at_weight_kg": 100.0,
+    "calm": {
+      "best_lift_at_utc": "06:34:22",
+      "best_lift_window_s": 30.0,
+      "best_sustained_lift_ms": -0.341,
+      "climb_time_share_pct": 0.0,
+      "height_regain_pct": 0.1053,
+      "is_calm": true,
+      "n_thermals": 0,
+      "reasons": [],
+      "vario_iqr_ms": 0.5476
+    },
+    "notes": [
+      "No turn on this flight went all the way round, so there is nothing to measure the wind from and the airspeed is unknown. The sink is still good -- sink does not care about wind -- so this flight gives half a polar point: a rate without a speed to put it at."
+    ],
+    "point": {
+      "airspeed_kmh": null,
+      "airspeed_sea_level_kmh": null,
+      "airspeed_stderr_kmh": null,
+      "at_weight_kg": 100.0,
+      "glide_ratio": null,
+      "mean_alt_m": 1051.565,
+      "n_segments": 3,
+      "sink_ms": -1.2488,
+      "sink_sea_level_ms": -1.1867,
+      "sink_stderr_ms": 0.0237,
+      "total_duration_s": 134.0
+    },
+    "segments": [
+      {
+        "airspeed_kmh": null,
+        "alt_residual_m": 1.1245,
+        "duration_s": 37.0,
+        "end_idx": 248,
+        "glide_ratio": null,
+        "ground_speed_kmh": 30.7553,
+        "heading_deg": 153.6084,
+        "mean_alt_m": 1292.5789,
+        "sink_ms": -1.1955,
+        "sink_stderr_ms": 0.0171,
+        "start_idx": 211,
+        "start_utc": "06:30:57"
+      },
+      {
+        "airspeed_kmh": null,
+        "alt_residual_m": 0.6062,
+        "duration_s": 21.0,
+        "end_idx": 388,
+        "glide_ratio": null,
+        "ground_speed_kmh": 35.6318,
+        "heading_deg": 246.7448,
+        "mean_alt_m": 1117.7727,
+        "sink_ms": -1.2383,
+        "sink_stderr_ms": 0.0214,
+        "start_idx": 367,
+        "start_utc": "06:33:33"
+      },
+      {
+        "airspeed_kmh": null,
+        "alt_residual_m": 0.7798,
+        "duration_s": 76.0,
+        "end_idx": 622,
+        "glide_ratio": null,
+        "ground_speed_kmh": 32.2284,
+        "heading_deg": 193.2221,
+        "mean_alt_m": 915.9351,
+        "sink_ms": -1.2777,
+        "sink_stderr_ms": 0.0041,
+        "start_idx": 546,
+        "start_utc": "06:36:32"
+      }
+    ],
+    "slope": null,
+    "slope_refused_because": null,
+    "speed_spread_from_wind_kmh": null,
+    "speed_spread_kmh": null,
+    "wind": null,
+    "wing_loading_kg_m2": null
+  },
   "recorder": "Gaggle Flight Recorder",
   "segments": {
     "best_thermal": null,

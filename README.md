@@ -18,9 +18,9 @@ uv run flightdebrief import raw-igc/
 uv run flightdebrief serve          # http://127.0.0.1:8000
 ```
 
-Four views: a sortable logbook, a per-flight page with a barograph and a
-vario-coloured track map, trends across flights, and a lift map pooling
-every flight. Hovering the barograph
+Five views: a sortable logbook, a per-flight page with a barograph and a
+vario-coloured track map, trends across flights, a lift map pooling
+every flight, and the measured polar. Hovering the barograph
 moves a marker along the track, and the lift tables highlight on the chart.
 
 For frontend development, run the API and Vite side by side — the dev server
@@ -144,6 +144,73 @@ Two limits that shape how much to trust it:
   triggered them. Correcting for that needs height above terrain, which
   this project does not have yet.
 
+### The calm-air polar
+
+Ozone publishes no polar for the Geo 6, and nothing else in this project can
+stand in for one. `baseline_sink_ms` is the median vario over straight
+flight, which is right for the questions it answers but is not a polar: a
+vario reads the wing's sink *plus* whatever the air is doing, and a pilot
+hunts rising air. The bias is visible directly — across these 28 flights
+baseline sink runs from −0.29 m/s on the boomiest day to −1.31 m/s on the
+calmest. That 1.0 m/s spread is weather, not wing.
+
+So the polar needs a flight where the air was doing nothing, and that is
+tested rather than assumed. `polar.py` keeps three questions apart, because
+conflating any two is how a plausible wrong polar gets built.
+
+**Was the air still?** Gates on the *spread* of the vario (convection is
+lumpy whatever its mean), on the best sustained lift anywhere in the flight,
+on height won back, and on the thermal detector finding nothing. On this
+logbook 24 of 28 flights are rejected, including every flight with a
+detected thermal.
+
+The limit worth stating: this rules out convection, which shows up as
+scatter. It cannot rule out an airmass rising or sinking *uniformly*, which
+adds a constant to every sample and changes no spread statistic at all. That
+residual is bounded empirically instead — see below.
+
+**What was the airspeed?** A polar is sink against airspeed and the log
+records ground speed; on one straight glide the two cannot be separated. The
+way out is a complete turn. Over a full circle the ground-velocity vector
+traces a circle of radius equal to the airspeed centred on the wind vector,
+so fitting a circle to the per-fix velocities recovers both at once, with
+good conditioning because a full turn samples every heading. Only whole
+circles are used: a partial arc fits just as neatly while leaving the centre
+free to slide along the arc — a confident-looking answer that is wrong in one
+direction. The condition number is reported for exactly that reason.
+
+This is deliberately not in `wind.py`, which measures drift of circle
+*centres* in space, needs two full circles in one run, and threw away its
+fitted-airspeed byproduct as uninformative. Here the airspeed is the point
+and one circle is enough.
+
+**Which seconds are on the polar?** Only straight, steady ones. A banked wing
+carries a load factor of about 1/cos(bank) — it flies faster and sinks faster
+and is not on the straight-flight polar at all. Turns are used for the wind
+fit and for nothing else; straight segments for sink and for nothing else.
+
+**One glide is one point.** A slope is offered only when the airspeed varied
+by more than the wind could have invented: swinging the heading through 180°
+in a wind of |w| moves the along-track component by 2|w|, manufacturing
+exactly that much apparent speed range out of nothing. No flight in this
+logbook is a speed run, so no slope is fitted on any of them.
+
+**The error bar that matters is measured, not assumed.** The calm flights are
+the same wing at the same weight, so in genuinely still air they would all
+read the same sink. They do not. That disagreement is the vertical air motion
+surviving the calm test, and it is several times the statistical error within
+any one flight — so it is the dominant uncertainty, and it only exists
+because more than one flight qualified.
+
+**Weight is declared, never measured.** No IGC field carries all-up takeoff
+weight, so `all_up_weight_kg` is a `Config` field the pilot supplies, and it
+travels attached to every figure — a sink rate read at the wrong load is just
+wrong. Sink scales as the square root of wing loading, and for one wing the
+area cancels out of the ratio, so a point moves to another weight on
+`sqrt(W_new / W_measured)` alone. That is why not knowing which size Geo 6
+this is does not block re-weighting, and why `wing_area_m2` is left `None`
+rather than guessed.
+
 ### Height above the ground
 
 An IGC file records pressure altitude and GPS altitude. Neither knows what
@@ -254,6 +321,7 @@ src/flightdebrief/
   opportunities.py lift worked vs lift flown through
   heatmap.py       lift pooled across flights onto a grid
   wind.py          grid-search fit + circle-drift cross-check
+  polar.py         calm-air detection, sink vs airspeed, wing-loading scaling
   analysis.py      the pipeline: file in, one Analysis out
   report.py        JSON serialisation
   store.py         SQLite persistence and trend queries
@@ -266,7 +334,7 @@ frontend/src/
   components/TrackMap.tsx    track coloured by vario (Leaflet)
   components/LiftOpportunities.tsx
   components/mapkit.ts       base layers and fullscreen, shared by both maps
-  pages/                     FlightList, FlightDetail, Trends, LiftMap
+  pages/                     FlightList, FlightDetail, Trends, LiftMap, Polar
 ```
 
 The layering is deliberate: nothing that computes a number lives above
@@ -276,8 +344,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 372 tests
-cd frontend && npm test            # frontend: 87 tests
+uv run pytest                      # Python: 434 tests
+cd frontend && npm test            # frontend: 99 tests
 ```
 
 ### Regenerating captured data
@@ -346,8 +414,9 @@ local, 1564 m → 750 m).
 
 Done: parsing and detection, single-flight metrics, worked/missed lift,
 SQLite persistence, the JSON API, and the web app with barograph, track map,
-trends and the personal lift map. The base map carries contour lines (with
-street and satellite as alternates) and a fullscreen control.
+trends, the personal lift map and the calm-air polar. The base map carries
+contour lines (with street and satellite as alternates) and a fullscreen
+control.
 
 Still to come:
 
@@ -358,15 +427,11 @@ Still to come:
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).
-- **Per-circle wind fit by least squares** — the current method differences
+- **Per-circle wind fit by least squares** — `wind.py` still differences
   successive circle centres, which is unbiased but needs two full circles in
-  one turn run, so 8 of 28 flights yield nothing. Fitting centre + drift +
-  rotation to a single circle would recover wind from one turn, with a real
-  uncertainty.
-- **Calm-air polar** — extract real sink-vs-speed points from a dedicated
-  smooth-air glide test, surfaced as a view in the web app. Ozone publishes
-  no polar for the Geo 6, and thermic flight data can't supply one: a vario
-  cannot separate the wing's sink from the air's motion, and a pilot spends
-  their time in rising air, so the measured average is biased optimistic.
-  Once there are real points, sink scales as the square root of wing loading
-  to any takeoff weight.
+  one turn run, so 8 of 28 flights yield nothing. `polar.py` now does recover
+  wind from a single circle, by fitting a circle to the ground-velocity
+  vectors instead of to positions, and reports its conditioning — but it is
+  used only for the polar, and only on turns covering a full 360. Folding
+  that back into the headline wind estimate would need it checked against the
+  drift method on the flights where both work, which has not been done.
