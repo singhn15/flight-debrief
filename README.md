@@ -444,8 +444,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: PYCOUNT tests
-cd frontend && npm test            # frontend: JSCOUNT tests
+uv run pytest                      # Python: 642 tests
+cd frontend && npm test            # frontend: 117 tests
 ```
 
 ### Regenerating captured data
