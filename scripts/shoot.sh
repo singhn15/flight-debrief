@@ -73,4 +73,6 @@ echo "shooting:"
 shoot list   ""
 shoot detail "#/flights/$first"
 shoot trends "#/trends"
+shoot lift   "#/lift"
 shoot detail-light "#/flights/$first" light
+shoot lift-light "#/lift" light

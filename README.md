@@ -129,11 +129,61 @@ positive (+0.17 m/s on this logbook) and a zero midpoint would paint almost
 the whole site as lift. Centred on the median, a square answers the useful
 question: is this air better or worse than typical here?
 
-Pooling re-reads every IGC file, which takes a few seconds for a season,
-while binning the result onto a grid takes about ten milliseconds. The
-*pooled samples* are what gets cached, so the first open of the Lift map
-waits once and every change of square size or confidence bar after that is
-instant.
+A square is not one place. Height above the ground splits it into three
+bands, because the air 60 m over a spur and the same coordinates 400 m up
+give opposite advice and averaging them helps nobody:
+
+| Band | What it is |
+|---|---|
+| under 100 m | on the terrain — ridge lift and triggers, nowhere to go but the slope. These squares really do point at the ground feature under them. |
+| 100–200 m | clear of the slope but still over the spur that made the thermal. The normal working band. |
+| over 200 m | free of the terrain. The thermal has drifted from its trigger, so the square says where you crossed it, not where it came from. |
+
+That the bands differ is measured, not assumed. Across this logbook's
+15.6 airborne hours the pooled median air-relative lift rises monotonically
+with height above ground: **+0.06 m/s** under 100 m, **+0.23 m/s** from
+100–200 m, **+0.31 m/s** above it. Of the 281 squares on the mixed map, 83
+appear in more than one band, and the widest of them hides a 1.1 m/s spread
+— +0.23 low, +0.74 mid, +1.31 high, all at one set of coordinates, where
+the mixed square reads +0.74 and says nothing about either end.
+
+The boundaries are where the time is, not round numbers. Time against
+height here is strongly bottom-heavy (median 133 m, 95th percentile 359 m,
+nothing above 549 m), so equal-width bands buy resolution where there is no
+data: at a 150 m band width the 300–450 m band yields one square that
+clears a three-flight bar, and the 450 m+ band yields none. Boundaries at
+100 m and 200 m split airborne time 29/43/24% and leave 136 / 151 / 35
+squares at the default resolution. Both are `Config` fields.
+
+Every band is binned on the *same* lattice, anchored on the whole pooling
+rather than on the samples being drawn. Anchoring it on the filtered subset
+is the obvious shortcut and it slides the grid by a fraction of a square
+whenever a band moves the south-westmost fix — which produced a map where
+all 281 squares appeared in exactly one band. That looks like a perfectly
+clean split and is two misaligned grids.
+
+Anything within **30 m of the ground** is dropped from every band. That is
+one SRTM post: below it the elevation model's own vertical error is the
+size of the height being measured. It is also where the air stops being
+air a pilot could use — the ground run, the flare, the rotor off the
+takeoff lip. The square over the landing field used to read **+0.56 m/s**,
+the best lift anywhere near it; that was the flare, and with the floor
+applied the same square reads **−0.70 m/s**, which is what a pilot arriving
+there actually finds. Takeoff moves the other way, from +0.49 to +0.62 m/s
+once its ground run is out. On this logbook the floor removes 38.5 minutes
+of 15.6 hours.
+
+Flights with no elevation data degrade rather than disappear: they stay on
+the mixed map, get their own "no terrain data" band, and are named in a
+warning. They are in none of the three height bands, because a height
+nobody knows cannot be sorted.
+
+Pooling re-reads every IGC file and samples the elevation model under every
+fix, which takes a few seconds for a season, while binning the result onto
+a grid takes about ten milliseconds. The *pooled samples* are what gets
+cached, so the first open of the Lift map waits once and every change of
+square size, confidence bar or height band after that is instant. The model
+is cache-only there — a page request never blocks on a tile download.
 
 Two limits that shape how much to trust it:
 
@@ -141,8 +191,16 @@ Two limits that shape how much to trust it:
   one without lift — and pilots fly where they already expect lift, so the
   map partly reflects belief rather than testing it.
 - **It maps where thermals were contacted**, which is downwind of whatever
-  triggered them. Correcting for that needs height above terrain, which
-  this project does not have yet.
+  triggered them. The height bands are the handle on that rather than a
+  correction for it: the low band sits close to whatever set the thermal
+  off, the high band an unknown distance downwind of it.
+
+One honest cost of the clearance floor. Where the elevation model reads
+high — a sharp ridge crest, which SRTM smooths — genuine low flight is
+indistinguishable from standing on the ground. One square 1.7 km along the
+ridge, visited on 13 flights with a median modelled height of 1 m, drops
+out entirely. Either the pilot really was skimming it or the model is tens
+of metres out there, and nothing in the data separates the two.
 
 ### Height above the ground
 
@@ -276,8 +334,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 372 tests
-cd frontend && npm test            # frontend: 87 tests
+uv run pytest                      # Python: 397 tests
+cd frontend && npm test            # frontend: 94 tests
 ```
 
 ### Regenerating captured data
@@ -347,14 +405,12 @@ local, 1564 m → 750 m).
 Done: parsing and detection, single-flight metrics, worked/missed lift,
 SQLite persistence, the JSON API, and the web app with barograph, track map,
 trends and the personal lift map. The base map carries contour lines (with
-street and satellite as alternates) and a fullscreen control.
+street and satellite as alternates) and a fullscreen control. The lift map
+is terrain-aware: squares are split by height above the ground and the
+ground run at each end is kept out of them (see *The lift map*).
 
 Still to come:
 
-- **Terrain on the lift map** — the elevation model is in (see *Height above
-  the ground*), but the lift map still pools raw positions. Binning by height
-  above ground rather than by altitude would separate a thermal trigger on a
-  spur from the same coordinates crossed 400 m higher.
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).

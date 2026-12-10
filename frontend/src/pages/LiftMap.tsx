@@ -10,11 +10,17 @@
  * square. One flight's thermal is one day's weather, however long it
  * lasted, so a thinly-visited square is drawn faint and the threshold is
  * adjustable.
+ *
+ * And a square is not one place. Height above the ground splits it: the air
+ * 60 m over a spur is a trigger you have to commit to the slope for, the
+ * same coordinates 400 m up is a thermal that has already drifted off
+ * whatever made it. Mixing them averages opposite advice, so the height
+ * band is a filter beside square size and confidence.
  */
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { api, errorMessage, type HeatCell, type Heatmap } from '../api'
+import { api, errorMessage, type HeatCell, type Heatmap, type HeightBand } from '../api'
 import { Card, DataTable, Empty, ErrorNote, Spinner, Stat, StatGrid, Warnings } from '../components/ui'
 import { metres, num, vario } from '../format'
 import { BASE_LAYERS, DEFAULT_LAYER, LAYER_STORAGE_KEY, addFullscreenControl, isDark } from '../components/mapkit'
@@ -22,6 +28,38 @@ import '../components/charts.css'
 
 const CELL_SIZES = [100, 150, 200, 300]
 const FLIGHT_BARS = [2, 3, 5, 8]
+
+/** The band buttons, labelled from the thresholds the backend reports
+ *  rather than from numbers repeated here — the two would drift apart the
+ *  first time the config changed.
+ *
+ *  'unknown' is deliberately absent unless there is something in it: on a
+ *  warm tile cache it is always empty, and an always-empty control teaches
+ *  the reader to ignore the row. */
+function bandChoices(data: Heatmap): { band: HeightBand; label: string }[] {
+  const low = data.low_band_top_m
+  const mid = data.mid_band_top_m
+  const choices: { band: HeightBand; label: string }[] = [
+    { band: 'all', label: 'All heights' },
+    { band: 'low', label: `under ${low} m` },
+    { band: 'mid', label: `${low}–${mid} m` },
+    { band: 'high', label: `over ${mid} m` },
+  ]
+  if (data.n_samples_no_agl > 0) {
+    choices.push({ band: 'unknown', label: 'no terrain data' })
+  }
+  return choices
+}
+
+/** What each band means for a pilot, which the heights alone do not say. */
+const BAND_MEANING: Record<HeightBand, string> = {
+  all: 'Every height mixed together, which is the map before terrain came into it.',
+  low: 'On the terrain — ridge lift and triggers, with nowhere to go but the slope. These squares really do point at the ground feature under them.',
+  mid: 'Clear of the slope but still over the spur that made the thermal. The normal working band.',
+  high: 'Free of the terrain. The thermal has drifted from its trigger, so the square says where you crossed it, not where it came from.',
+  unknown:
+    'Fixes with no elevation data under them, so their height above the ground is not known. Re-import those flights to fetch the missing terrain tiles.',
+}
 
 /** Diverging scale around the site median. Capped at ±1 m/s of difference:
  *  beyond that the colour stops changing, so one extreme square doesn't
@@ -58,6 +96,7 @@ export function LiftMap() {
   const [loading, setLoading] = useState(true)
   const [cellM, setCellM] = useState(150)
   const [minFlights, setMinFlights] = useState(3)
+  const [band, setBand] = useState<HeightBand>('all')
   const [showStarts, setShowStarts] = useState(false)
 
   useEffect(() => {
@@ -65,7 +104,7 @@ export function LiftMap() {
     setLoading(true)
     void (async () => {
       try {
-        const result = await api.heatmap(cellM, minFlights)
+        const result = await api.heatmap(cellM, minFlights, band)
         if (active) {
           setData(result)
           setError(null)
@@ -79,7 +118,7 @@ export function LiftMap() {
     return () => {
       active = false
     }
-  }, [cellM, minFlights])
+  }, [cellM, minFlights, band])
 
   if (error && !data) {
     return <ErrorNote title="Could not build the lift map" detail={error} />
@@ -88,7 +127,10 @@ export function LiftMap() {
     return <Spinner label="Pooling every flight — this takes a few seconds" />
   }
   if (!data) return <ErrorNote title="Could not build the lift map" />
-  if (data.n_flights === 0) {
+  // site_n_flights, not n_flights: with a height band selected n_flights
+  // counts only the flights that reached that band, and an empty band is
+  // "you have never flown here at that height", not "import some flights".
+  if (data.site_n_flights === 0) {
     return (
       <Empty
         title="Nothing to map yet"
@@ -105,10 +147,18 @@ export function LiftMap() {
 
       <Card
         title="Where you find lift"
-        subtitle={`Every airborne second of ${data.n_flights} flights (${data.total_hours.toFixed(1)} hours) pooled onto a grid. Each flight's vario is measured against its own neutral-glide sink, so the colours describe the air rather than the day.`}
+        subtitle={`Every airborne second of ${data.site_n_flights} flights pooled onto a grid, split by height above the ground. Each flight's vario is measured against its own neutral-glide sink, so the colours describe the air rather than the day.`}
       >
         <StatGrid>
-          <Stat label="Flights pooled" value={data.n_flights} />
+          <Stat
+            label={data.band === 'all' ? 'Flights pooled' : 'Flights in this band'}
+            value={data.n_flights}
+            hint={
+              data.band === 'all'
+                ? 'every flight in the logbook'
+                : `of ${data.site_n_flights} in the logbook`
+            }
+          />
           <Stat
             label="Airborne"
             value={`${data.total_hours.toFixed(1)} h`}
@@ -122,7 +172,11 @@ export function LiftMap() {
           <Stat
             label="Typical air here"
             value={vario(data.median_lift_ms)}
-            hint="the line between better and worse"
+            hint={
+              data.band === 'all'
+                ? 'the line between better and worse'
+                : `in this band · ${vario(data.site_median_lift_ms)} across all heights`
+            }
           />
         </StatGrid>
 
@@ -131,19 +185,45 @@ export function LiftMap() {
           onCellM={setCellM}
           minFlights={minFlights}
           onMinFlights={setMinFlights}
+          band={band}
+          onBand={setBand}
+          choices={bandChoices(data)}
           showStarts={showStarts}
           onShowStarts={setShowStarts}
           busy={loading}
         />
 
-        <HeatLayer data={data} showStarts={showStarts} />
-        <Scale median={data.median_lift_ms} minFlights={minFlights} />
+        {data.cells.length === 0 ? (
+          <Empty
+            title="Nothing at this height"
+            detail={`No square has been visited on ${data.min_flights} separate flights with the ground that far below. Try a wider band or a lower confidence bar.`}
+          />
+        ) : (
+          <>
+            <HeatLayer data={data} showStarts={showStarts} />
+            <Scale
+              median={data.median_lift_ms}
+              minFlights={minFlights}
+              band={data.band}
+            />
+          </>
+        )}
 
         <p className="muted-note" style={{ marginTop: 14 }}>
+          <strong>{BAND_MEANING[data.band]}</strong>{' '}
+          Everything within {data.min_agl_m} m of the ground is left out
+          whatever the band —{' '}
+          {(data.seconds_below_floor / 60).toFixed(0)} minutes of ground run,
+          flare and rotor off the takeoff lip, which is not air you could
+          have used.
+        </p>
+
+        <p className="muted-note" style={{ marginTop: 10 }}>
           This maps where you flew, not where lift is — a blank area is one
           you have never visited, and pilots tend to fly where they already
           expect lift. It also marks where thermals were <em>contacted</em>,
-          which is downwind of whatever set them off.
+          which is downwind of whatever set them off: the lower the band, the
+          closer that is to the trigger.
         </p>
       </Card>
 
@@ -174,6 +254,9 @@ function Controls({
   onCellM,
   minFlights,
   onMinFlights,
+  band,
+  onBand,
+  choices,
   showStarts,
   onShowStarts,
   busy,
@@ -182,12 +265,32 @@ function Controls({
   onCellM: (v: number) => void
   minFlights: number
   onMinFlights: (v: number) => void
+  band: HeightBand
+  onBand: (v: HeightBand) => void
+  choices: { band: HeightBand; label: string }[]
   showStarts: boolean
   onShowStarts: (v: boolean) => void
   busy: boolean
 }) {
   return (
     <div className="filters">
+      <div className="filter">
+        <span className="filter-label" id="agl-label">
+          Height above ground
+        </span>
+        <div className="toggle-group" role="group" aria-labelledby="agl-label">
+          {choices.map((choice) => (
+            <button
+              key={choice.band}
+              aria-pressed={band === choice.band}
+              onClick={() => onBand(choice.band)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="filter">
         <span className="filter-label" id="cell-label">
           Square size
@@ -324,7 +427,8 @@ function HeatLayer({ data, showStarts }: { data: Heatmap; showStarts: boolean })
         .addTo(layer)
         .bindTooltip(
           `${vario(cell.mean_lift_ms)} air · ${relative >= 0 ? '+' : ''}${relative.toFixed(2)} vs typical<br>` +
-            `${cell.n_flights} flights · ${(cell.seconds / 60).toFixed(1)} min · ${metres(cell.mean_alt_m)}`,
+            `${cell.n_flights} flights · ${(cell.seconds / 60).toFixed(1)} min<br>` +
+            `${metres(cell.mean_agl_m)} above the ground · ${metres(cell.mean_alt_m)} altitude`,
         )
     }
 
@@ -389,7 +493,15 @@ function HeatLayer({ data, showStarts }: { data: Heatmap; showStarts: boolean })
   )
 }
 
-function Scale({ median, minFlights }: { median: number; minFlights: number }) {
+function Scale({
+  median,
+  minFlights,
+  band,
+}: {
+  median: number
+  minFlights: number
+  band: HeightBand
+}) {
   return (
     <div className="heat-legend">
       <div className="vario-scale">
@@ -404,8 +516,8 @@ function Scale({ median, minFlights }: { median: number; minFlights: number }) {
         />
         <span>{(median + SPREAD_MS).toFixed(1)} m/s</span>
         <span className="scale-note">
-          air relative to your glide · midpoint is this site's typical{' '}
-          {vario(median)}
+          air relative to your glide · midpoint is the typical{' '}
+          {vario(median)} {band === 'all' ? 'at this site' : 'in this band'}
         </span>
       </div>
       <p className="scale-note">
@@ -421,7 +533,8 @@ function CellTable({ cells, median }: { cells: HeatCell[]; median: number }) {
     <DataTable
       columns={[
         { key: 'where', label: 'Position' },
-        { key: 'alt', label: 'Height', align: 'right' },
+        { key: 'agl', label: 'Above ground', align: 'right' },
+        { key: 'alt', label: 'Altitude', align: 'right' },
         { key: 'mean', label: 'Air', align: 'right' },
         { key: 'rel', label: 'vs typical', align: 'right' },
         { key: 'best', label: 'On a good day', align: 'right' },
@@ -430,6 +543,7 @@ function CellTable({ cells, median }: { cells: HeatCell[]; median: number }) {
       ]}
       rows={cells.map((cell) => ({
         where: `${cell.lat.toFixed(4)}, ${cell.lon.toFixed(4)}`,
+        agl: metres(cell.mean_agl_m),
         alt: metres(cell.mean_alt_m),
         mean: vario(cell.mean_lift_ms),
         rel: vario(cell.mean_lift_ms - median),

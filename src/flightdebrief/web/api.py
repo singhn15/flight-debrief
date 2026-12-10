@@ -243,11 +243,12 @@ def get_series(flight_id: int, max_points: int = 4000) -> dict:
     }
 
 
-# Pooling the logbook re-parses every IGC file -- seconds for a season --
-# while binning the result onto a grid costs milliseconds. So the *pooled
-# samples* are what gets cached, not the finished grid: changing the square
-# size or the confidence bar then re-bins instantly instead of re-reading
-# every flight. Keyed on the flight count, so an import invalidates it.
+# Pooling the logbook re-parses every IGC file and samples the elevation
+# model under every fix -- seconds for a season -- while binning the result
+# onto a grid costs milliseconds. So the *pooled samples* are what gets
+# cached, not the finished grid: changing the square size, the confidence
+# bar or the height band then re-bins instantly instead of re-reading every
+# flight. Keyed on the flight count, so an import invalidates it.
 _pooled_cache: dict[int, heatmap_mod.PooledSamples] = {}
 
 
@@ -255,10 +256,23 @@ _pooled_cache: dict[int, heatmap_mod.PooledSamples] = {}
 def get_heatmap(
     cell_m: float = heatmap_mod.DEFAULT_CELL_M,
     min_flights: int = heatmap_mod.DEFAULT_MIN_FLIGHTS,
+    band: str = heatmap_mod.DEFAULT_BAND,
 ) -> dict:
     """Air-relative lift pooled across every stored flight, on a grid."""
     cell_m = max(50.0, min(cell_m, 1000.0))
     min_flights = max(1, min(min_flights, 50))
+    # Clamped above, rejected here. cell_m and min_flights are continuous,
+    # so an out-of-range number has a nearest sensible answer; a misspelt
+    # band name does not, and quietly serving "all" instead would look
+    # like the filter had no effect.
+    if band not in heatmap_mod.HEIGHT_BANDS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"unknown height band {band!r}; expected one of "
+                f"{', '.join(heatmap_mod.HEIGHT_BANDS)}"
+            ),
+        )
 
     with db() as conn:
         n_flights = conn.execute("SELECT COUNT(*) AS n FROM flights").fetchone()["n"]
@@ -273,6 +287,7 @@ def get_heatmap(
             cell_m=cell_m,
             min_flights=min_flights,
             samples=pooled,
+            band=band,
         )
 
     payload = asdict(result)

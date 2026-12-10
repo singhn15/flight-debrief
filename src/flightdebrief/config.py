@@ -90,6 +90,27 @@ class Config:
     # seconds and survives the filter; a one-cell spike does not.
     min_agl_median_window_s: float = 9.0
 
+    # --- lift map height bands (heatmap.py) ---
+    # Samples closer than this to the ground are left out of the lift map
+    # entirely. 30 m is one SRTM post: below that the elevation model's own
+    # vertical error is the same size as the height being measured, so the
+    # AGL figure stops meaning anything. It also happens to be where the
+    # air stops meaning anything -- the first seconds of the ground run,
+    # the flare at landing, and the rotor off the takeoff lip. Measured on
+    # this logbook the sub-zero samples (impossible by definition: 0.7% of
+    # airborne time) average -1.9 m/s, and within 600 m of launch the
+    # 0-30 m slice reads +0.12 m/s against +0.33 for 30-50 m. Keeping them
+    # drags every square around takeoff toward sink that the pilot never
+    # had the option of using.
+    lift_map_min_agl_m: float = 30.0
+    # The two height-band boundaries. Picked from where the time actually
+    # is rather than on round numbers: across these 28 flights they split
+    # airborne time 29/43/24%, which keeps all three bands populated
+    # enough to clear the several-flights confidence bar. See heatmap.py
+    # for why equal-width bands do not work here.
+    lift_map_low_band_top_m: float = 100.0
+    lift_map_mid_band_top_m: float = 200.0
+
     # --- misc ---
     near_launch_radius_m: float = 600.0
     per_minute_table: bool = True

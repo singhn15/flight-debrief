@@ -345,7 +345,16 @@ export interface HeatCell {
   /** How many separate flights visited — the confidence signal. */
   n_flights: number
   mean_alt_m: number
+  /** Height above the ground in this square, null where no elevation data
+   *  covers it. Null and not zero — zero would read as ground level. */
+  mean_agl_m: number | null
 }
+
+/** Which height band a lift map describes. A square is not one place: a
+ *  trigger worked low over a spur and a thermal crossed 400 m higher share
+ *  coordinates and give opposite advice. `all` mixes the heights, and
+ *  `unknown` is the fixes with no elevation data under them. */
+export type HeightBand = 'all' | 'low' | 'mid' | 'high' | 'unknown'
 
 export interface ClimbStart {
   lat: number
@@ -365,8 +374,26 @@ export interface Heatmap {
   n_samples: number
   total_hours: number
   n_cells_below_threshold: number
-  /** Colour scales centre here, not on zero — see the backend module. */
+  /** Colour scales centre here, not on zero — see the backend module. With
+   *  a height band selected this is that band's median, because the
+   *  comparison class has to match what is on screen. */
   median_lift_ms: number
+  /** The same figure over every pooled sample, band filter and all. Kept
+   *  alongside so the shift a band causes is visible rather than hidden. */
+  site_median_lift_ms: number
+  /** Flights in the logbook, against `n_flights` which counts only those
+   *  that contributed to the band shown. An empty band and an empty
+   *  logbook need different words. */
+  site_n_flights: number
+  band: HeightBand
+  /** Samples closer than this to the ground are in no band at all. */
+  min_agl_m: number
+  low_band_top_m: number
+  mid_band_top_m: number
+  seconds_below_floor: number
+  /** Fixes with no elevation data. They are in `all` and in `unknown` and
+   *  in no height band, so a thin band may be thin for this reason. */
+  n_samples_no_agl: number
   warnings: string[]
   bounds: {
     lat_min: number
@@ -428,8 +455,10 @@ export const api = {
   series: (id: number, maxPoints = 4000) =>
     request<FlightSeries>(`/flights/${id}/series?max_points=${maxPoints}`),
   trends: () => request<Trends>('/trends'),
-  heatmap: (cellM: number, minFlights: number) =>
-    request<Heatmap>(`/heatmap?cell_m=${cellM}&min_flights=${minFlights}`),
+  heatmap: (cellM: number, minFlights: number, band: HeightBand = 'all') =>
+    request<Heatmap>(
+      `/heatmap?cell_m=${cellM}&min_flights=${minFlights}&band=${band}`,
+    ),
   importFlights: (path?: string) =>
     request<ImportResult>(
       `/import${path ? `?path=${encodeURIComponent(path)}` : ''}`,

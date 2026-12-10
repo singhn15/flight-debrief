@@ -746,13 +746,114 @@ describe('lift map', () => {
       'fetch',
       vi.fn(async () =>
         new Response(
-          JSON.stringify({ ...HEATMAP, cells: [], n_flights: 0, climb_starts: [] }),
+          JSON.stringify({
+            ...HEATMAP,
+            cells: [],
+            n_flights: 0,
+            site_n_flights: 0,
+            climb_starts: [],
+          }),
           { status: 200 },
         ),
       ),
     )
     render(<LiftMap />)
     await waitFor(() => expect(screen.getByText('Nothing to map yet')).toBeTruthy())
+  })
+
+  it('offers a height band for every slice the backend reports', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(screen.getByRole('group', { name: /height above ground/i })).toBeTruthy()
+    // Labelled from the thresholds in the payload, never from numbers
+    // repeated in the component.
+    expect(screen.getByRole('button', { name: 'All heights' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: `under ${HEATMAP.low_band_top_m} m` }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: `${HEATMAP.low_band_top_m}–${HEATMAP.mid_band_top_m} m`,
+      }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: `over ${HEATMAP.mid_band_top_m} m` }),
+    ).toBeTruthy()
+  })
+
+  it('hides the no-terrain-data band when there is nothing in it', async () => {
+    expect(HEATMAP.n_samples_no_agl).toBe(0)
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /no terrain data/i })).toBeNull()
+  })
+
+  it('offers the no-terrain-data band when some fixes lack elevation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ ...HEATMAP, n_samples_no_agl: 400 }), {
+          status: 200,
+        }),
+      ),
+    )
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(screen.getByRole('button', { name: /no terrain data/i })).toBeTruthy()
+  })
+
+  it('asks for the band the pilot picked', async () => {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        asked.push(String(input))
+        return new Response(JSON.stringify(HEATMAP), { status: 200 })
+      }),
+    )
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /^under /i }))
+    await waitFor(() =>
+      expect(asked.some((url) => url.includes('band=low'))).toBe(true),
+    )
+  })
+
+  it('distinguishes an empty band from an empty logbook', async () => {
+    // A band with no squares is "you have never flown here at that
+    // height", which is not "import some flights".
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ...HEATMAP,
+            band: 'high',
+            cells: [],
+            n_flights: 0,
+            site_n_flights: 28,
+          }),
+          { status: 200 },
+        ),
+      ),
+    )
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Nothing at this height')).toBeTruthy())
+    expect(screen.queryByText('Nothing to map yet')).toBeNull()
+  })
+
+  it('names the height the squares describe, not only the altitude', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Most consistent lift')).toBeTruthy())
+    expect(screen.getAllByText('Above ground').length).toBeGreaterThan(0)
+  })
+
+  it('says what the clearance floor took out', async () => {
+    render(<LiftMap />)
+    await waitFor(() => expect(screen.getByText('Where you find lift')).toBeTruthy())
+    expect(
+      screen.getByText(new RegExp(`within ${HEATMAP.min_agl_m} m of the ground`)),
+    ).toBeTruthy()
   })
 })
 

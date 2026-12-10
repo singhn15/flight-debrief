@@ -282,6 +282,45 @@ def test_heatmap_is_cached_between_calls(client):
     assert time.perf_counter() - start < 1.0
 
 
+def test_heatmap_bands_are_narrower_than_the_mixed_map(client):
+    """Each band is a slice of the pooling, so it can only have less time
+    in it than the map with heights mixed."""
+    mixed = client.get("/api/heatmap").json()
+    for band in ("low", "mid", "high"):
+        payload = client.get("/api/heatmap", params={"band": band}).json()
+        assert payload["band"] == band
+        assert payload["total_hours"] < mixed["total_hours"]
+        assert payload["cells"], f"the {band} band should still show squares"
+
+
+def test_heatmap_cells_report_the_height_they_describe(client):
+    payload = client.get("/api/heatmap", params={"band": "low"}).json()
+    top = payload["low_band_top_m"]
+    floor = payload["min_agl_m"]
+    assert all(floor <= c["mean_agl_m"] <= top for c in payload["cells"])
+
+
+def test_heatmap_band_thresholds_come_back_with_the_data(client):
+    """So the UI labels its own controls from the backend instead of
+    repeating the numbers and drifting out of step with the config."""
+    payload = client.get("/api/heatmap").json()
+    assert payload["min_agl_m"] > 0
+    assert payload["low_band_top_m"] < payload["mid_band_top_m"]
+
+
+def test_an_unknown_height_band_is_rejected_not_ignored(client):
+    """Quietly serving the mixed map would look like a filter with no
+    effect, which is how a typo becomes a wrong conclusion."""
+    response = client.get("/api/heatmap", params={"band": "middling"})
+    assert response.status_code == 422
+    assert "middling" in response.json()["detail"]
+
+
+def test_the_clearance_floor_drops_time_from_the_map(client):
+    payload = client.get("/api/heatmap").json()
+    assert payload["seconds_below_floor"] > 0
+
+
 def test_heatmap_payload_is_finite_json(client):
     """NaN is not valid JSON and would break the frontend's parse."""
     text = client.get("/api/heatmap").text
