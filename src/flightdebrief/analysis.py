@@ -145,16 +145,32 @@ def analyze(
             f"Short flight ({metrics.airtime_s / 60:.0f} min): thermal, wind "
             "and glide-ratio figures are based on little data."
         )
+    # Three distinct ways the wind can be weak, and they want different
+    # words: the fit ran but did not resolve the vector, no circle was
+    # complete enough to fit, or nothing circled at all. Counting only
+    # centroid-drift samples here used to call a flight with three fitted
+    # circles "no circles on this flight".
     if wind.confidence == "low":
-        warnings.append(
-            f"Wind is poorly constrained on this flight ({wind.n_circles} "
-            "circles to measure drift from) -- treat it as a hint, not a "
-            "measurement."
-            if wind.n_circles
-            else "No circles on this flight, so wind could not be measured "
-            "directly; the figure shown is an inference from the whole "
-            "flight and is unreliable."
-        )
+        if wind.n_fit_circles:
+            warnings.append(
+                f"Wind is poorly constrained on this flight: the "
+                f"{wind.n_fit_circles} circle(s) fitted leave the speed at "
+                f"{wind.speed_kmh:.1f} km/h give or take "
+                f"{wind.speed_stderr_kmh:.1f}, which does not pin down a "
+                "direction. Treat it as a hint, not a measurement."
+            )
+        elif wind.n_circles:
+            warnings.append(
+                f"Wind comes from differencing {wind.n_circles} circle "
+                "centre(s); no circle was complete and steady enough to fit "
+                "on its own, so treat it as a hint, not a measurement."
+            )
+        else:
+            warnings.append(
+                "No complete circle on this flight, so wind could not be "
+                "measured directly; the figure shown is an inference from "
+                "the whole flight and is unreliable."
+            )
     if flight.n_lines_skipped:
         warnings.append(
             f"{flight.n_lines_skipped} malformed B record(s) skipped while parsing."

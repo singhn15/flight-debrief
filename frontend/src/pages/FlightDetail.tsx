@@ -309,9 +309,11 @@ export function FlightDetail({
       <Card
         title="Wind"
         subtitle={
-          wind.source === 'circle-drift'
-            ? `Measured from the drift of ${wind.n_circles} circle${wind.n_circles === 1 ? '' : 's'} — while circling, you and the thermal move downwind together, so that drift is the wind.`
-            : 'Inferred from the whole flight, which assumes a constant airspeed no pilot actually flies. See the caveat above.'
+          wind.source === 'circle-fit'
+            ? `Fitted to ${wind.n_fit_circles} circle${wind.n_fit_circles === 1 ? '' : 's'} — while circling, you and the thermal move downwind together, so solving each circle for its own drift measures the wind${wind.n_fit_circles_rejected > 0 ? `. ${wind.n_fit_circles_rejected} more turn${wind.n_fit_circles_rejected === 1 ? ' was' : 's were'} too partial or too irregular to fit` : ''}.`
+            : wind.source === 'circle-drift'
+              ? `Measured from the drift of ${wind.n_circles} circle centre${wind.n_circles === 1 ? '' : 's'}; no single circle was complete and steady enough to fit on its own.`
+              : 'Inferred from the whole flight, which assumes a constant airspeed no pilot actually flies. See the caveat above.'
         }
       >
         <StatGrid>
@@ -325,27 +327,56 @@ export function FlightDetail({
             }
             tone={wind.confidence === 'low' ? 'warn' : 'neutral'}
           />
+          {/* The error bar, where there is a fitted one. Shown next to the
+              figure rather than buried: a wind of 4 ± 2 km/h and one of
+              4 ± 0.4 support completely different decisions. */}
+          {wind.speed_stderr_kmh !== null && (
+            <Stat
+              label="Give or take"
+              value={`± ${wind.speed_stderr_kmh.toFixed(1)}`}
+              hint={
+                wind.from_stderr_deg !== null
+                  ? `km/h, and ± ${wind.from_stderr_deg.toFixed(0)}° on the direction`
+                  : 'km/h — too light to have a direction'
+              }
+            />
+          )}
           <Stat
             label="Confidence"
             value={wind.confidence}
             hint={
-              wind.direction_consistency !== null && wind.n_circles > 1
-                ? `circle directions agree ${percent(wind.direction_consistency)}`
-                : 'too few circles to cross-check'
+              wind.fit_reduced_chi_square !== null
+                ? wind.fit_reduced_chi_square > 1
+                  ? `circles disagree ${Math.sqrt(wind.fit_reduced_chi_square).toFixed(1)}× more than their own error bars, so the range above is widened to match`
+                  : 'circles agree within their error bars'
+                : wind.n_fit_circles === 1
+                  ? 'one circle, so nothing to cross-check it against'
+                  : 'no circle could be fitted'
             }
           />
-          {wind.speed_p25_kmh !== null && wind.n_circles > 1 && (
+          {/* Both cross-checks. Neither feeds the headline, and that is the
+              point of showing them: two methods that share no algebra
+              landing on the same wind is the only evidence available that
+              either is right. */}
+          {wind.drift_agreement_deg !== null && (
             <Stat
-              label="Middle half of circles"
-              value={`${wind.speed_p25_kmh.toFixed(0)}–${wind.speed_p75_kmh?.toFixed(0)}`}
-              hint="km/h — the spread between circles"
+              label="Circle-centre check"
+              value={degrees(wind.drift_agreement_deg)}
+              hint={`apart from differencing successive circle centres (${speed(wind.drift_speed_kmh)} from ${degrees(wind.drift_from_deg)}) — an independent measurement of the same wind`}
             />
           )}
           {wind.direction_agreement_deg !== null && (
             <Stat
-              label="Cross-check"
+              label="Whole-flight check"
               value={degrees(wind.direction_agreement_deg)}
-              hint={`apart from the whole-flight fit (${speed(wind.fit_speed_kmh)} from ${degrees(wind.fit_from_deg)}), which reads low on speed`}
+              hint={`apart from the whole-flight airspeed fit (${speed(wind.fit_speed_kmh)} from ${degrees(wind.fit_from_deg)}), which reads about 2 km/h high`}
+            />
+          )}
+          {wind.speed_p25_kmh !== null && wind.n_circles > 1 && (
+            <Stat
+              label="Middle half of circles"
+              value={`${wind.speed_p25_kmh.toFixed(0)}–${wind.speed_p75_kmh?.toFixed(0)}`}
+              hint={`km/h — the spread between circle centres, and ${percent(wind.direction_consistency)} agreement on direction`}
             />
           )}
         </StatGrid>

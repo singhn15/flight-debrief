@@ -26,7 +26,9 @@ GOLDEN = ROOT / "tests" / "golden" / "data"
 
 # Keys whose value is a long list; the diff summary reports their length
 # rather than dumping every entry.
-_LIST_KEYS = {"lift", "turns", "thermals", "per_minute", "circle_drifts"}
+_LIST_KEYS = {
+    "lift", "turns", "thermals", "per_minute", "circle_drifts", "circle_fits",
+}
 
 
 def flatten(obj, prefix: str = "") -> dict[str, object]:

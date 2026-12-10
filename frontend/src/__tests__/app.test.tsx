@@ -6,7 +6,7 @@
  * least one row, a chart that divides by a zero range.
  *
  * Two flights are covered deliberately — a long thermic flight, and the
- * 11 Nov sledder which has zero worked lift, zero turns that gained, and no
+ * 9 Nov sledder which has zero worked lift, zero turns that gained, and no
  * thermals at all. The sledder is where the "no data" paths get exercised.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -170,13 +170,25 @@ describe('flight detail', () => {
   })
 
   it('shows the analysis caveats rather than hiding them', async () => {
-    // The sledder carries a caveat (no circles, so no measurable wind).
-    const warnings = SLEDDER.analysis.warnings
-    expect(warnings.length).toBeGreaterThan(0)
+    // The sledder's own caveat used to be "no circles, so no measurable
+    // wind"; the per-circle fit measures it now, so the flight is clean
+    // and there is nothing captured to assert against. The box itself
+    // still has to render, so a warning is supplied here rather than
+    // swapping the fixture flight for one that still carries one.
+    const warned = {
+      ...SLEDDER,
+      analysis: {
+        ...SLEDDER.analysis,
+        warnings: ['Height above ground closes 60 m out at landing.'],
+      },
+    }
+    mockApi({ '/api/flights/8': warned })
 
     render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
     await waitFor(() => expect(screen.getByText(/read these first/i)).toBeTruthy())
-    expect(screen.getByText(warnings[0])).toBeTruthy()
+    expect(
+      screen.getByText('Height above ground closes 60 m out at landing.'),
+    ).toBeTruthy()
   })
 
   it('shows no caveat box on a clean flight', async () => {
@@ -506,28 +518,82 @@ describe('track map', () => {
 // --- wind --------------------------------------------------------------
 
 describe('wind', () => {
-  it('names circle drift as the source when there were circles', async () => {
-    expect(DETAIL.analysis.wind.source).toBe('circle-drift')
+  it('names the per-circle fit as the source and shows its error bar', async () => {
+    expect(DETAIL.analysis.wind.source).toBe('circle-fit')
     render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
     )
-    expect(screen.getByText(/drift of \d+ circles/i)).toBeTruthy()
+    expect(screen.getByText(/fitted to \d+ circles/i)).toBeTruthy()
     expect(screen.getByText('Confidence')).toBeTruthy()
+    // The error bar is the point of the fit, so it has to reach the screen
+    // and not just the JSON. A figure without it reads as exact.
+    expect(screen.getByText('Give or take')).toBeTruthy()
+    expect(screen.getByText(/± \d+\.\d/)).toBeTruthy()
   })
 
-  it('says so plainly when there were no circles to measure from', async () => {
-    expect(SLEDDER.analysis.wind.source).toBe('whole-flight fit')
+  it('shows both independent cross-checks against the headline', async () => {
+    // Two methods that share no algebra landing on the same wind is the
+    // only evidence available that either is right, so the comparison is
+    // on the page rather than buried in a docstring.
+    render(<FlightDetail flightId={DETAIL.id} onBack={() => {}} />)
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
+    )
+    expect(screen.getByText('Circle-centre check')).toBeTruthy()
+    expect(screen.getByText('Whole-flight check')).toBeTruthy()
+  })
+
+  it('measures wind from one turn run that has no second circle', async () => {
+    // The 9 Nov flight: three circles, none of them in a run with a
+    // second, so differencing circle centres gets nothing and only the fit
+    // can speak. This flight reported no measurable wind before the fit.
+    expect(SLEDDER.analysis.wind.source).toBe('circle-fit')
+    expect(SLEDDER.analysis.wind.n_circles).toBe(0)
+    expect(SLEDDER.analysis.wind.n_fit_circles).toBeGreaterThan(0)
+
     render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
     )
-    // The caveat box carries the explanation; the card says where the
-    // number came from, without repeating the same sentence.
-    expect(
-      screen.getByText(/no circles on this flight, so wind could not be measured/i),
-    ).toBeTruthy()
+    expect(screen.getByText(/fitted to \d+ circles/i)).toBeTruthy()
+    // No second circle in any run, so the centroid cross-check has nothing
+    // to say and its row must be absent rather than showing a blank.
+    expect(screen.queryByText('Circle-centre check')).toBeNull()
+  })
+
+  it('says so plainly when no circle was complete enough to fit', async () => {
+    // No flight in the captured set lacks a complete circle any more --
+    // which is the whole result -- so the fallback branch is driven with a
+    // constructed response. The Python suite covers the two real flights
+    // that still land here.
+    const noCircles = {
+      ...SLEDDER,
+      analysis: {
+        ...SLEDDER.analysis,
+        wind: {
+          ...SLEDDER.analysis.wind,
+          source: 'whole-flight fit' as const,
+          confidence: 'low' as const,
+          n_fit_circles: 0,
+          n_circles: 0,
+          speed_stderr_kmh: null,
+          from_stderr_deg: null,
+          fit_reduced_chi_square: null,
+          drift_agreement_deg: null,
+          circle_fits: [],
+        },
+      },
+    }
+    mockApi({ '/api/flights/8': noCircles })
+
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Wind' })).toBeTruthy(),
+    )
     expect(screen.getByText(/assumes a constant airspeed/i)).toBeTruthy()
+    // No fitted circles means no fitted error bar to show.
+    expect(screen.queryByText('Give or take')).toBeNull()
   })
 
   it('does not report a fitted airspeed', async () => {

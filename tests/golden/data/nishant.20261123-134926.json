@@ -1227,9 +1227,7 @@
     "source": "srtm-1arcsec"
   },
   "trim_fell_back": false,
-  "warnings": [
-    "Wind is poorly constrained on this flight (1 circles to measure drift from) -- treat it as a hint, not a measurement."
-  ],
+  "warnings": [],
   "wind": {
     "circle_drifts": [
       {
@@ -1239,17 +1237,83 @@
         "start_utc": "08:20:08"
       }
     ],
-    "confidence": "low",
-    "direction_agreement_deg": 57.4929,
+    "circle_fits": [
+      {
+        "drift_kmh": 7.4184,
+        "drift_stderr_kmh": 4.1064,
+        "drift_toward_deg": 263.2643,
+        "duration_s": 22.0,
+        "radius_m": 36.6465,
+        "residual_rms_m": 2.77,
+        "start_utc": "08:17:04",
+        "swept_deg": 330.278,
+        "turn_rate_deg_s": -15.0126
+      },
+      {
+        "drift_kmh": 7.679,
+        "drift_stderr_kmh": 2.4525,
+        "drift_toward_deg": 303.0575,
+        "duration_s": 27.0,
+        "radius_m": 44.7921,
+        "residual_rms_m": 2.7603,
+        "start_utc": "08:19:18",
+        "swept_deg": 361.7267,
+        "turn_rate_deg_s": 13.3973
+      },
+      {
+        "drift_kmh": 6.0895,
+        "drift_stderr_kmh": 2.2574,
+        "drift_toward_deg": 277.2153,
+        "duration_s": 33.0,
+        "radius_m": 54.0232,
+        "residual_rms_m": 3.2451,
+        "start_utc": "08:20:20",
+        "swept_deg": 351.832,
+        "turn_rate_deg_s": 10.6616
+      },
+      {
+        "drift_kmh": 11.0308,
+        "drift_stderr_kmh": 1.546,
+        "drift_toward_deg": 292.1373,
+        "duration_s": 22.0,
+        "radius_m": 34.6545,
+        "residual_rms_m": 1.2406,
+        "start_utc": "08:26:03",
+        "swept_deg": 347.4939,
+        "turn_rate_deg_s": 15.7952
+      },
+      {
+        "drift_kmh": 14.7078,
+        "drift_stderr_kmh": 1.8805,
+        "drift_toward_deg": 281.9355,
+        "duration_s": 26.0,
+        "radius_m": 34.6787,
+        "residual_rms_m": 2.188,
+        "start_utc": "08:28:12",
+        "swept_deg": 385.7734,
+        "turn_rate_deg_s": 14.8374
+      }
+    ],
+    "confidence": "good",
+    "direction_agreement_deg": 23.5953,
     "direction_consistency": 1.0,
+    "drift_agreement_deg": 33.8976,
+    "drift_from_deg": 73.693,
+    "drift_speed_kmh": 7.4089,
     "fit_from_deg": 131.1859,
+    "fit_reduced_chi_square": 3.1749,
+    "fit_residual_rms_m": 2.7603,
     "fit_rms_ms": 1.6298,
     "fit_speed_kmh": 7.6537,
-    "from_deg": 73.693,
+    "from_deg": 107.5906,
+    "from_stderr_deg": 5.4399,
     "n_circles": 1,
-    "source": "circle-drift",
-    "speed_kmh": 7.4089,
+    "n_fit_circles": 5,
+    "n_fit_circles_rejected": 4,
+    "source": "circle-fit",
+    "speed_kmh": 9.8074,
     "speed_p25_kmh": 7.4089,
-    "speed_p75_kmh": 7.4089
+    "speed_p75_kmh": 7.4089,
+    "speed_stderr_kmh": 1.5087
   }
 }
