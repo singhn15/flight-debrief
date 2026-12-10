@@ -366,22 +366,64 @@
     "source": "srtm-1arcsec"
   },
   "trim_fell_back": false,
-  "warnings": [
-    "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
-  ],
+  "warnings": [],
   "wind": {
     "circle_drifts": [],
-    "confidence": "low",
-    "direction_agreement_deg": null,
+    "circle_fits": [
+      {
+        "drift_kmh": 6.5002,
+        "drift_stderr_kmh": 1.1327,
+        "drift_toward_deg": 242.4815,
+        "duration_s": 25.0,
+        "radius_m": 36.3184,
+        "residual_rms_m": 1.7084,
+        "start_utc": "07:42:42",
+        "swept_deg": 372.6748,
+        "turn_rate_deg_s": 14.907
+      },
+      {
+        "drift_kmh": 5.8549,
+        "drift_stderr_kmh": 0.8927,
+        "drift_toward_deg": 262.3074,
+        "duration_s": 28.0,
+        "radius_m": 42.5914,
+        "residual_rms_m": 1.7834,
+        "start_utc": "07:44:22",
+        "swept_deg": 384.8428,
+        "turn_rate_deg_s": -13.7444
+      },
+      {
+        "drift_kmh": 4.8549,
+        "drift_stderr_kmh": 1.7113,
+        "drift_toward_deg": 282.0506,
+        "duration_s": 20.0,
+        "radius_m": 30.3017,
+        "residual_rms_m": 1.6546,
+        "start_utc": "07:44:59",
+        "swept_deg": 370.2494,
+        "turn_rate_deg_s": 18.5125
+      }
+    ],
+    "confidence": "good",
+    "direction_agreement_deg": 45.2718,
     "direction_consistency": null,
+    "drift_agreement_deg": null,
+    "drift_from_deg": null,
+    "drift_speed_kmh": null,
     "fit_from_deg": 119.7449,
+    "fit_reduced_chi_square": 1.5445,
+    "fit_residual_rms_m": 1.7084,
     "fit_rms_ms": 1.0897,
     "fit_speed_kmh": 2.9024,
-    "from_deg": 119.7449,
+    "from_deg": 74.473,
+    "from_stderr_deg": 8.8936,
     "n_circles": 0,
-    "source": "whole-flight fit",
-    "speed_kmh": 2.9024,
+    "n_fit_circles": 3,
+    "n_fit_circles_rejected": 0,
+    "source": "circle-fit",
+    "speed_kmh": 5.9066,
     "speed_p25_kmh": null,
-    "speed_p75_kmh": null
+    "speed_p75_kmh": null,
+    "speed_stderr_kmh": 0.7214
   }
 }

@@ -201,27 +201,62 @@ export interface Opportunities {
 }
 
 export interface WindEstimate {
-  /** Headline figures, from circle drift where there were circles. */
+  /** Headline figures. `source` says which method produced them. */
   speed_kmh: number | null
   from_deg: number | null
+  /** Centroid-drift samples: circles per turn run, minus one. */
   n_circles: number
-  source: 'circle-drift' | 'whole-flight fit' | 'none'
+  source: 'circle-fit' | 'circle-drift' | 'whole-flight fit' | 'none'
   confidence: 'good' | 'moderate' | 'low'
-  /** Middle half of the per-circle estimates — the speed's uncertainty. */
+  /** Middle half of the centroid-drift estimates. Rests on no error
+   *  model, which is why it is kept alongside the fitted error bar. */
   speed_p25_kmh: number | null
   speed_p75_kmh: number | null
   /** How tightly per-circle directions agree: 0 random, 1 identical. */
   direction_consistency: number | null
-  /** The independent whole-flight fit, for comparison only. */
+
+  /** The per-circle least-squares fit: how many circles it could use, and
+   *  how many it rejected as too partial or too irregular to fit. */
+  n_fit_circles: number
+  n_fit_circles_rejected: number
+  /** Propagated from the fit's covariance. `from_stderr_deg` is null when
+   *  the drift is too small for a direction to exist — calm air has a
+   *  speed but no bearing. */
+  speed_stderr_kmh: number | null
+  from_stderr_deg: number | null
+  /** Whether the circles agree as well as they claim to. Above 1 means
+   *  they scatter more, and the quoted error has been widened to say so. */
+  fit_reduced_chi_square: number | null
+  fit_residual_rms_m: number | null
+
+  /** Cross-check 1: successive circle centroids, the previous headline
+   *  method. Independent of the fit, so the gap is real evidence. */
+  drift_speed_kmh: number | null
+  drift_from_deg: number | null
+  drift_agreement_deg: number | null
+
+  /** Cross-check 2: the whole-flight airspeed fit. */
   fit_speed_kmh: number | null
   fit_from_deg: number | null
   fit_rms_ms: number | null
   direction_agreement_deg: number | null
+
   circle_drifts: {
     start_utc: string
     duration_s: number
     drift_kmh: number
     drift_toward_deg: number
+  }[]
+  circle_fits: {
+    start_utc: string
+    duration_s: number
+    radius_m: number
+    turn_rate_deg_s: number
+    swept_deg: number
+    drift_kmh: number
+    drift_toward_deg: number
+    drift_stderr_kmh: number
+    residual_rms_m: number
   }[]
 }
 

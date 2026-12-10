@@ -83,7 +83,7 @@ lift_segment_min_duration_s = 12.0
 | Turns | every turn over 150°, split into those that gained and those that lost height, plus the share that gained (the progress marker) |
 | Thermals & glides | thermals cleared of the gain/duration gates, climb vs glide time, achieved glide ratio through real air |
 | Launch area | time spent near launch, height relative to launch at 3 minutes, actual airtime against a pure glide at the measured sink rate |
-| Wind | measured from the drift of successive circles, with a whole-flight fit as an independent cross-check and a confidence level |
+| Wind | fitted to each circle individually, with a standard error on both speed and direction, plus two independent cross-checks (successive circle centres, and a whole-flight airspeed fit) |
 | Lift opportunities | every encounter with rising air, split into lift that was worked and lift that was flown through, plus the share converted |
 | Terrain | ground elevation under the whole track, height above it, the lowest point away from launch and landing, and the calibration's own closing error |
 
@@ -259,11 +259,53 @@ move downwind together, so the movement of the circle's centre is the wind.
 Accuracy depends on measuring that over *whole* circles: comparing the two
 halves of one circle measures the circle's own geometry instead, since two
 opposing semicircle centroids sit about 1.27 radii apart whatever the wind
-is doing — enough to invent 19 km/h out of still air. Successive full-circle
-centres are differenced instead, which recovers an injected wind to within
-0.1 km/h in tests and reads zero in calm. The whole-flight airspeed fit is
-kept only as a cross-check; its constant-airspeed assumption makes it read
-about 2 km/h high.
+is doing — enough to invent 19 km/h out of still air.
+
+Each circle is now fitted on its own. Over one circle the track is a circle
+of unknown centre and radius translated at a constant drift velocity, and
+holding the rotation rate fixed makes that model *linear* in centre, radius
+and drift — so the rotation rate is the only thing searched over, and the
+drift's covariance falls out of the normal equations. That gives a genuine
+standard error on both speed and direction, and it needs only **one**
+circle, where differencing successive centres needs two in the same turn
+run. Coverage goes from 20 of 28 flights to 26; the two it cannot reach
+never complete a single circle, and they say so rather than guessing.
+
+Three things keep the fit honest, because a least-squares fit always
+returns *something*:
+
+- **A partial arc is rejected, not down-weighted.** Over a part circle the
+  geometry aliases onto the drift term, so a radius that breathes ±20%
+  through the turn — any pilot centring a thermal — reads a true 4.0 m/s
+  wind as 2.4 m/s low over half a turn, against 0.08 low over a complete
+  one. That is an error in the mean, which no error bar can absorb.
+- **The formal covariance is inflated 4.5×.** It assumes independent
+  position errors; real GPS error is autocorrelated and the radius wanders.
+  Three measurements agree on the factor: synthetic AR(1) noise needs 2.8×,
+  a breathing radius 2.5×, and on the real logs two circles inside one turn
+  run — same wind, so their disagreement is error — differ by a median
+  1.15 m/s where the raw covariance claims 0.21.
+- **Circles are checked against each other.** Where they scatter more than
+  their error bars allow, the quoted error is widened by the square root of
+  the reduced chi-square instead of shrinking as 1/√n into false precision.
+
+Both older methods are kept and reported, unchanged. Differencing circle
+centres shares no algebra with the fit, so their agreement is the only
+evidence on real data that either works: across the 20 flights where both
+speak they agree to a median 1.4 km/h and 14°, correlating at 0.65, with no
+detectable bias when restricted to the same circles (t = 1.2). The
+whole-flight airspeed fit is the weakest of the three — its
+constant-airspeed assumption makes it read about 2 km/h high — and is kept
+because it uses the straight-flight parts of the track neither circle
+method looks at.
+
+The sharpest check costs nothing and runs over the real logs in the tests:
+**wind does not care which way the pilot turns, and circle geometry does.**
+Every artefact in this family reverses sign with the sense of rotation.
+Across 160 right-hand and 124 left-hand fitted circles the mean
+right-minus-left drift is +0.26 m/s east (t = 0.85) and +0.11 m/s north
+(t = 0.94) — no handedness, where the semicircle bug would have shown
+5.3 m/s.
 
 **Extensions are read from the file.** The I record declares which columns
 hold fix accuracy, ground speed and heading. Those columns are parsed from
@@ -334,8 +376,8 @@ same `Analysis` object, so they cannot disagree.
 ## Tests
 
 ```bash
-uv run pytest                      # Python: 397 tests
-cd frontend && npm test            # frontend: 94 tests
+uv run pytest                      # Python: PYCOUNT tests
+cd frontend && npm test            # frontend: JSCOUNT tests
 ```
 
 ### Regenerating captured data
@@ -403,22 +445,18 @@ local, 1564 m → 750 m).
 ## Roadmap
 
 Done: parsing and detection, single-flight metrics, worked/missed lift,
-SQLite persistence, the JSON API, and the web app with barograph, track map,
-trends and the personal lift map. The base map carries contour lines (with
-street and satellite as alternates) and a fullscreen control. The lift map
-is terrain-aware: squares are split by height above the ground and the
-ground run at each end is kept out of them (see *The lift map*).
+per-circle wind by least squares, SQLite persistence, the JSON API, and the
+web app with barograph, track map, trends and the personal lift map. The
+base map carries contour lines (with street and satellite as alternates)
+and a fullscreen control. The lift map is terrain-aware: squares are split
+by height above the ground and the ground run at each end is kept out of
+them (see *The lift map*).
 
 Still to come:
 
 - **Evidence-linked flags** — rule-based observations that point at the
   seconds that triggered them (left the launch area within three minutes,
   started a turn in sink, flew through strong lift without turning).
-- **Per-circle wind fit by least squares** — the current method differences
-  successive circle centres, which is unbiased but needs two full circles in
-  one turn run, so 8 of 28 flights yield nothing. Fitting centre + drift +
-  rotation to a single circle would recover wind from one turn, with a real
-  uncertainty.
 - **Calm-air polar** — extract real sink-vs-speed points from a dedicated
   smooth-air glide test, surfaced as a view in the web app. Ozone publishes
   no polar for the Geo 6, and thermic flight data can't supply one: a vario

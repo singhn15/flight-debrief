@@ -478,21 +478,31 @@
   },
   "trim_fell_back": false,
   "warnings": [
-    "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
+    "No complete circle on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
   ],
   "wind": {
     "circle_drifts": [],
+    "circle_fits": [],
     "confidence": "low",
     "direction_agreement_deg": null,
     "direction_consistency": null,
+    "drift_agreement_deg": null,
+    "drift_from_deg": null,
+    "drift_speed_kmh": null,
     "fit_from_deg": 145.4915,
+    "fit_reduced_chi_square": null,
+    "fit_residual_rms_m": null,
     "fit_rms_ms": 1.0606,
     "fit_speed_kmh": 6.9899,
     "from_deg": 145.4915,
+    "from_stderr_deg": null,
     "n_circles": 0,
+    "n_fit_circles": 0,
+    "n_fit_circles_rejected": 0,
     "source": "whole-flight fit",
     "speed_kmh": 6.9899,
     "speed_p25_kmh": null,
-    "speed_p75_kmh": null
+    "speed_p75_kmh": null,
+    "speed_stderr_kmh": null
   }
 }

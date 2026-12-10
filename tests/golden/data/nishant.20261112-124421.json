@@ -1477,22 +1477,86 @@
     "source": "srtm-1arcsec"
   },
   "trim_fell_back": false,
-  "warnings": [
-    "No circles on this flight, so wind could not be measured directly; the figure shown is an inference from the whole flight and is unreliable."
-  ],
+  "warnings": [],
   "wind": {
     "circle_drifts": [],
-    "confidence": "low",
-    "direction_agreement_deg": null,
+    "circle_fits": [
+      {
+        "drift_kmh": 11.0906,
+        "drift_stderr_kmh": 1.3961,
+        "drift_toward_deg": 41.1595,
+        "duration_s": 19.0,
+        "radius_m": 31.8964,
+        "residual_rms_m": 1.1861,
+        "start_utc": "06:59:54",
+        "swept_deg": 339.8104,
+        "turn_rate_deg_s": -17.8848
+      },
+      {
+        "drift_kmh": 7.4735,
+        "drift_stderr_kmh": 1.6083,
+        "drift_toward_deg": 336.5745,
+        "duration_s": 27.0,
+        "radius_m": 38.1685,
+        "residual_rms_m": 2.3441,
+        "start_utc": "07:02:06",
+        "swept_deg": 381.2928,
+        "turn_rate_deg_s": 14.122
+      },
+      {
+        "drift_kmh": 5.3181,
+        "drift_stderr_kmh": 2.0645,
+        "drift_toward_deg": 357.2252,
+        "duration_s": 27.0,
+        "radius_m": 40.7203,
+        "residual_rms_m": 2.9425,
+        "start_utc": "07:02:45",
+        "swept_deg": 365.5936,
+        "turn_rate_deg_s": 13.5405
+      },
+      {
+        "drift_kmh": 7.8051,
+        "drift_stderr_kmh": 1.5849,
+        "drift_toward_deg": 7.9363,
+        "duration_s": 32.0,
+        "radius_m": 46.168,
+        "residual_rms_m": 2.324,
+        "start_utc": "07:03:20",
+        "swept_deg": 377.2744,
+        "turn_rate_deg_s": 11.7898
+      },
+      {
+        "drift_kmh": 10.4098,
+        "drift_stderr_kmh": 1.1554,
+        "drift_toward_deg": 315.9292,
+        "duration_s": 31.0,
+        "radius_m": 47.3797,
+        "residual_rms_m": 1.5334,
+        "start_utc": "07:17:23",
+        "swept_deg": 358.6294,
+        "turn_rate_deg_s": 11.5687
+      }
+    ],
+    "confidence": "good",
+    "direction_agreement_deg": 3.3875,
     "direction_consistency": null,
+    "drift_agreement_deg": null,
+    "drift_from_deg": null,
+    "drift_speed_kmh": null,
     "fit_from_deg": 168.6901,
+    "fit_reduced_chi_square": 6.909,
+    "fit_residual_rms_m": 2.324,
     "fit_rms_ms": 1.6156,
     "fit_speed_kmh": 7.3426,
-    "from_deg": 168.6901,
+    "from_deg": 172.0776,
+    "from_stderr_deg": 12.7417,
     "n_circles": 0,
-    "source": "whole-flight fit",
-    "speed_kmh": 7.3426,
+    "n_fit_circles": 5,
+    "n_fit_circles_rejected": 1,
+    "source": "circle-fit",
+    "speed_kmh": 7.0387,
     "speed_p25_kmh": null,
-    "speed_p75_kmh": null
+    "speed_p75_kmh": null,
+    "speed_stderr_kmh": 1.2915
   }
 }
