@@ -25,7 +25,7 @@ from .config import Config
 from .report import to_dict
 from .terrain import ElevationModel
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 DEFAULT_DB_PATH = Path("flights.db")
 DEFAULT_IGC_DIR = Path("raw-igc")
@@ -98,6 +98,14 @@ CREATE TABLE IF NOT EXISTS flights (
     has_barometer           INTEGER,
     n_warnings              INTEGER,
 
+    -- How many evidence-linked flags fired (schema 3). A count, not the
+    -- flags themselves: the list and its index ranges live in
+    -- analysis_json, and the flight list only needs to say whether there
+    -- is anything to read. Counted the same way n_warnings is, for the
+    -- same reason -- the denormalised column is what keeps the logbook
+    -- query off the JSON blob.
+    n_flags                 INTEGER,
+
     -- Terrain clearance (schema 2). Heights here are above the ground
     -- rather than above launch, so they need an elevation model; they are
     -- NULL for a flight imported without one.
@@ -142,6 +150,15 @@ MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE flights ADD COLUMN min_agl_m REAL",
         "ALTER TABLE flights ADD COLUMN median_agl_m REAL",
         "ALTER TABLE flights ADD COLUMN agl_at_3min_m REAL",
+    ],
+    3: [
+        # Flags are derived entirely from the stored analysis, so unlike the
+        # terrain columns this one *could* be backfilled from analysis_json.
+        # It deliberately is not: a row written before flags existed has no
+        # flags array in its JSON either, so backfilling would write 0 --
+        # indistinguishable from "this flight genuinely has none". NULL
+        # until re-import says "not measured", which is the truth.
+        "ALTER TABLE flights ADD COLUMN n_flags INTEGER",
     ],
 }
 
@@ -241,6 +258,7 @@ def _columns(analysis: Analysis, path: Path) -> dict:
         "wind_confidence": w.confidence,
         "has_barometer": int(analysis.has_barometer),
         "n_warnings": len(analysis.warnings),
+        "n_flags": len(analysis.flags),
         "terrain_source": tr.source,
         "terrain_alt_channel": tr.altitude_channel,
         "terrain_closure_m": clean(tr.closure_error_m),
@@ -334,7 +352,7 @@ _SUMMARY_COLUMNS = """
     n_turns_gained, share_of_turns_gaining, n_lift_segments, n_worked,
     n_missed, conversion_rate, height_gained_worked_m, height_missed_est_m,
     alt_above_launch_3min_m, near_launch_s, wind_speed_kmh, wind_from_deg,
-    wind_confidence, has_barometer, n_warnings, imported_at,
+    wind_confidence, has_barometer, n_warnings, n_flags, imported_at,
     terrain_source, terrain_alt_channel, terrain_closure_m, launch_elev_m,
     landing_elev_m, max_agl_m, min_agl_m, median_agl_m, agl_at_3min_m
 """

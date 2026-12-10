@@ -6,6 +6,7 @@
     "GSP",
     "HDT"
   ],
+  "flags": [],
   "glider": "Ozone/Geo 6",
   "has_barometer": false,
   "metrics": {

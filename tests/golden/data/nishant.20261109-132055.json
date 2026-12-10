@@ -6,6 +6,50 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "You were more than 600 m from launch 89 s after takeoff and did not return, never having got above launch height before going (-45 m at the crossing). That is a committed glide out rather than a mistake -- on a day with nothing working at launch it is the right call. The claim is only that the decision was made early, with the seconds attached so you can see what the air was doing at the time.",
+      "evidence": [
+        {
+          "duration_s": 89.0,
+          "end_idx": 89,
+          "label": "takeoff to 600 m out, -45 m",
+          "start_idx": 0,
+          "start_utc": "07:35:47"
+        }
+      ],
+      "headline": "Left the launch area 1.5 min after takeoff",
+      "rule": "left_launch_early"
+    },
+    {
+      "detail": "30% of this flight's turns began after 6 s of air sinking faster than its own neutral glide, and then lost height -- 69 m between them. One of those is a search: a pilot has to turn to find out whether anything is there. 3 is a pattern, and the bank costs sink every time. Each entry is cited below, worst first.",
+      "evidence": [
+        {
+          "duration_s": 15.0,
+          "end_idx": 625,
+          "label": "entered at -0.4 m/s air, -16 m",
+          "start_idx": 610,
+          "start_utc": "07:45:59"
+        },
+        {
+          "duration_s": 22.0,
+          "end_idx": 488,
+          "label": "entered at -0.4 m/s air, -31 m",
+          "start_idx": 466,
+          "start_utc": "07:43:35"
+        },
+        {
+          "duration_s": 23.0,
+          "end_idx": 468,
+          "label": "entered at -0.4 m/s air, -22 m",
+          "start_idx": 445,
+          "start_utc": "07:43:14"
+        }
+      ],
+      "headline": "3 of 10 turns were started in sinking air",
+      "rule": "turns_started_in_sink"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": true,
   "metrics": {

@@ -9,6 +9,7 @@ import {
   type FlightSeries,
 } from '../api'
 import { Barograph } from '../components/Barograph'
+import { FlightFlags } from '../components/FlightFlags'
 import { TrackMap } from '../components/TrackMap'
 import { LiftOpportunities } from '../components/LiftOpportunities'
 import {
@@ -226,6 +227,13 @@ export function FlightDetail({
           />
         </Card>
       )}
+
+      {/* Below the two charts, next to the lift tables, for the same reason
+          those are here: hovering an evidence chip moves the barograph
+          crosshair and the track marker, and a control whose effect happens
+          off-screen above the fold is not a link to anything. Both panels
+          drive the one `cursorIdx`. */}
+      <FlightFlags flags={analysis.flags} onHover={setCursorIdx} />
 
       <LiftOpportunities
         opportunities={opp}

@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .config import Config
+from .flags import Flag, compute_flags
 from .metrics import FlightMetrics, compute_metrics
 from .opportunities import Opportunities, find_opportunities
 from .parser import (
@@ -54,6 +55,12 @@ class Analysis:
     opportunities: Opportunities
     wind: WindEstimate
     terrain: TerrainSummary
+    # Rule-based observations, each carrying the index range that triggered
+    # it. Downstream of everything above on purpose: the rules compose the
+    # turns, encounters and baseline sink already computed rather than
+    # deriving their own, so a flag can never disagree with the table it is
+    # sitting next to.
+    flags: list[Flag]
 
     # Retained for callers that want the raw series (e.g. future charting);
     # excluded from JSON output, which would otherwise be megabytes.
@@ -117,6 +124,9 @@ def analyze(
         airborne, series, config, metrics.baseline_sink_ms
     )
     wind = estimate_wind(airborne, series, segments.turns, config)
+    flags = compute_flags(
+        airborne, series, config, metrics, segments, opportunities
+    )
 
     # Terrain is calibrated on the whole file, which is where the ground
     # time at each end lives, then sliced to the airborne window.
@@ -195,6 +205,7 @@ def analyze(
         opportunities=opportunities,
         wind=wind,
         terrain=terrain,
+        flags=flags,
         flight=flight,
         airborne_fixes=airborne,
         airborne_series=series,

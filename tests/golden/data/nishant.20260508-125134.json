@@ -6,6 +6,99 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "23% of this flight's turns began after 6 s of air sinking faster than its own neutral glide, and then lost height -- 202 m between them. One of those is a search: a pilot has to turn to find out whether anything is there. 12 is a pattern, and the bank costs sink every time. Each entry is cited below, worst first.",
+      "evidence": [
+        {
+          "duration_s": 19.0,
+          "end_idx": 2815,
+          "label": "entered at -1.4 m/s air, -24 m",
+          "start_idx": 2796,
+          "start_utc": "07:52:47"
+        },
+        {
+          "duration_s": 18.0,
+          "end_idx": 237,
+          "label": "entered at -1.2 m/s air, -24 m",
+          "start_idx": 219,
+          "start_utc": "07:09:37"
+        },
+        {
+          "duration_s": 18.0,
+          "end_idx": 438,
+          "label": "entered at -1.1 m/s air, -16 m",
+          "start_idx": 420,
+          "start_utc": "07:13:00"
+        },
+        {
+          "duration_s": 18.0,
+          "end_idx": 2684,
+          "label": "entered at -0.9 m/s air, -15 m",
+          "start_idx": 2666,
+          "start_utc": "07:50:37"
+        },
+        {
+          "duration_s": 34.0,
+          "end_idx": 2369,
+          "label": "entered at -0.8 m/s air, -26 m",
+          "start_idx": 2335,
+          "start_utc": "07:45:03"
+        },
+        {
+          "duration_s": 21.0,
+          "end_idx": 1704,
+          "label": "entered at -0.8 m/s air, -35 m",
+          "start_idx": 1683,
+          "start_utc": "07:34:06"
+        },
+        {
+          "duration_s": 18.0,
+          "end_idx": 1687,
+          "label": "entered at -0.7 m/s air, -8 m",
+          "start_idx": 1669,
+          "start_utc": "07:33:52"
+        },
+        {
+          "duration_s": 16.0,
+          "end_idx": 1620,
+          "label": "entered at -0.5 m/s air, -13 m",
+          "start_idx": 1604,
+          "start_utc": "07:32:46"
+        },
+        {
+          "duration_s": 14.0,
+          "end_idx": 1006,
+          "label": "entered at -0.4 m/s air, -13 m",
+          "start_idx": 992,
+          "start_utc": "07:22:32"
+        },
+        {
+          "duration_s": 30.0,
+          "end_idx": 2245,
+          "label": "entered at -0.4 m/s air, -2 m",
+          "start_idx": 2215,
+          "start_utc": "07:43:02"
+        },
+        {
+          "duration_s": 17.0,
+          "end_idx": 2117,
+          "label": "entered at -0.4 m/s air, -11 m",
+          "start_idx": 2100,
+          "start_utc": "07:41:06"
+        },
+        {
+          "duration_s": 34.0,
+          "end_idx": 2715,
+          "label": "entered at -0.4 m/s air, -15 m",
+          "start_idx": 2681,
+          "start_utc": "07:50:52"
+        }
+      ],
+      "headline": "12 of 52 turns were started in sinking air",
+      "rule": "turns_started_in_sink"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": false,
   "metrics": {

@@ -6,6 +6,57 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "25% of this flight's turns began after 6 s of air sinking faster than its own neutral glide, and then lost height -- 80 m between them. One of those is a search: a pilot has to turn to find out whether anything is there. 6 is a pattern, and the bank costs sink every time. Each entry is cited below, worst first.",
+      "evidence": [
+        {
+          "duration_s": 13.0,
+          "end_idx": 1258,
+          "label": "entered at -1.2 m/s air, -16 m",
+          "start_idx": 1245,
+          "start_utc": "05:39:19"
+        },
+        {
+          "duration_s": 15.0,
+          "end_idx": 1248,
+          "label": "entered at -1.2 m/s air, -19 m",
+          "start_idx": 1234,
+          "start_utc": "05:39:07"
+        },
+        {
+          "duration_s": 13.0,
+          "end_idx": 685,
+          "label": "entered at -0.8 m/s air, -16 m",
+          "start_idx": 672,
+          "start_utc": "05:29:43"
+        },
+        {
+          "duration_s": 13.0,
+          "end_idx": 204,
+          "label": "entered at -0.5 m/s air, -3 m",
+          "start_idx": 191,
+          "start_utc": "05:21:39"
+        },
+        {
+          "duration_s": 22.0,
+          "end_idx": 308,
+          "label": "entered at -0.4 m/s air, -11 m",
+          "start_idx": 286,
+          "start_utc": "05:23:15"
+        },
+        {
+          "duration_s": 31.0,
+          "end_idx": 861,
+          "label": "entered at -0.3 m/s air, -15 m",
+          "start_idx": 830,
+          "start_utc": "05:32:21"
+        }
+      ],
+      "headline": "6 of 24 turns were started in sinking air",
+      "rule": "turns_started_in_sink"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": false,
   "metrics": {

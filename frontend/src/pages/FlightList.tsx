@@ -70,6 +70,17 @@ const COLUMNS: {
     align: 'right',
     render: (f) => percent(f.conversion_rate),
   },
+  // How many evidence-linked flags fired. A count rather than the flags
+  // themselves: the column's job is to say whether the detail page has
+  // something to read, and the observation only means anything next to the
+  // seconds it cites. Null — a flight imported before flags existed — falls
+  // through to the dash, because "not measured" is not "none".
+  {
+    key: 'n_flags',
+    label: 'Flags',
+    align: 'right',
+    render: (f) => (f.n_flags === null ? '' : String(f.n_flags)),
+  },
 ]
 
 export function FlightList({

@@ -6,6 +6,22 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "You were more than 600 m from launch 93 s after takeoff and did not return, never having got above launch height before going (-76 m at the crossing). That is a committed glide out rather than a mistake -- on a day with nothing working at launch it is the right call. The claim is only that the decision was made early, with the seconds attached so you can see what the air was doing at the time.",
+      "evidence": [
+        {
+          "duration_s": 93.0,
+          "end_idx": 93,
+          "label": "takeoff to 600 m out, -76 m",
+          "start_idx": 0,
+          "start_utc": "09:51:05"
+        }
+      ],
+      "headline": "Left the launch area 1.6 min after takeoff",
+      "rule": "left_launch_early"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": true,
   "metrics": {

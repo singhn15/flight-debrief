@@ -1,0 +1,94 @@
+/* Evidence-linked flags.
+ *
+ * Built entirely from existing tokens, so there is nothing new to keep in
+ * sync across the three theme blocks in index.css. The only accent is
+ * --warning on a left rule, matching the caveats box in ui.css: both are
+ * "read this, it qualifies the numbers", so they should look related rather
+ * than inventing a third visual language for the same job.
+ */
+
+.flag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.flag {
+  padding: 12px 15px 13px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+}
+
+.flag + .flag {
+  margin-top: 10px;
+}
+
+.flag-headline {
+  margin: 0 0 5px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.flag-detail {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  /* Measure, so a four-line caveat stays readable on a wide window. */
+  max-width: 72ch;
+}
+
+.flag-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.flag-evidence-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+/* A chip is a real button so it can be tabbed to and announced; it is
+   styled flat because it points at a moment rather than performing an
+   action, and a row of raised buttons would read as a toolbar. */
+.flag-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 3px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+  text-align: left;
+}
+
+.flag-chip:hover,
+.flag-chip:focus-visible {
+  background: var(--neutral);
+  color: var(--text-primary);
+}
+
+.flag-chip-time {
+  color: var(--text-primary);
+}
+
+.flag-chip-label {
+  color: var(--text-muted);
+}
+
+.flag-chip:hover .flag-chip-label,
+.flag-chip:focus-visible .flag-chip-label {
+  color: var(--text-secondary);
+}
