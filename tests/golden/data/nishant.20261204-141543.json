@@ -6,6 +6,29 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "2 encounters, each with air rising at least 1.5 m/s relative to this flight's neutral glide for at least 10 s, crossed without turning -- the strongest at +2.2 m/s peak over 17 s. Turning costs sink and a brush of lift may have been a bubble that would not have sustained, so this is not automatically a mistake. At this strength and this duration it was worth one circle to find out.",
+      "evidence": [
+        {
+          "duration_s": 17.0,
+          "end_idx": 1201,
+          "label": "+1.5 m/s air for 17 s",
+          "start_idx": 1185,
+          "start_utc": "08:50:29"
+        },
+        {
+          "duration_s": 11.0,
+          "end_idx": 1766,
+          "label": "+1.6 m/s air for 11 s",
+          "start_idx": 1755,
+          "start_utc": "09:00:04"
+        }
+      ],
+      "headline": "Flew straight through 2 patches of strong lift",
+      "rule": "strong_lift_flown_through"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": true,
   "metrics": {

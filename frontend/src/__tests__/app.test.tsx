@@ -16,6 +16,7 @@ import App from '../App'
 import { Barograph } from '../components/Barograph'
 import { buildMap } from '../components/TrackMap'
 import { LiftOpportunities } from '../components/LiftOpportunities'
+import { FlightFlags } from '../components/FlightFlags'
 import { FlightList } from '../pages/FlightList'
 import { FlightDetail } from '../pages/FlightDetail'
 import { Trends } from '../pages/Trends'
@@ -586,6 +587,161 @@ describe('lift opportunities', () => {
       />,
     )
     expect(screen.getByText(/no lift encounters clearing/i)).toBeTruthy()
+  })
+})
+
+// --- evidence-linked flags ---------------------------------------------
+//
+// The claim is cheap; the link is the feature. So the tests that matter
+// here are the ones that check a chip really moves the chart to the second
+// the flag cited, and that a flight with nothing to say says nothing.
+//
+// The sledder is the flight with flags (it left the launch area inside
+// three minutes and started three of its ten turns in sink); the thermic
+// flight has none, which exercises the silent path on real data rather
+// than on a hand-built empty object.
+
+/** 'HH:MM:SS' -> seconds since midnight. */
+function utcSeconds(time: string): number {
+  const [h, m, s] = time.split(':').map(Number)
+  return h * 3600 + m * 60 + s
+}
+
+/** 'M:SS' (what the barograph tooltip renders) -> seconds. */
+function elapsedSeconds(label: string): number {
+  const [m, s] = label.split(':').map(Number)
+  return m * 60 + s
+}
+
+describe('evidence-linked flags', () => {
+  const FLAGS = SLEDDER.analysis.flags ?? []
+
+  it('the fixture really carries flags with evidence', () => {
+    // Guards every test below: if a threshold change empties the sledder's
+    // flags, those tests would all pass while checking nothing.
+    expect(FLAGS.length).toBeGreaterThan(0)
+    for (const flag of FLAGS) expect(flag.evidence.length).toBeGreaterThan(0)
+  })
+
+  it('states each observation and what it does and does not mean', () => {
+    render(<FlightFlags flags={FLAGS} />)
+    expect(screen.getByText('What stood out')).toBeTruthy()
+    for (const flag of FLAGS) {
+      expect(screen.getByText(flag.headline)).toBeTruthy()
+      // The caveat is shown, not hidden behind a tooltip: a rule-based
+      // claim without its limits is the thing this feature exists to avoid.
+      expect(screen.getByText(flag.detail)).toBeTruthy()
+    }
+  })
+
+  it('offers one control per cited span, each labelled with its own time', () => {
+    const { container } = render(<FlightFlags flags={FLAGS} />)
+    const chips = container.querySelectorAll('.flag-chip')
+    const expected = FLAGS.reduce((n, flag) => n + flag.evidence.length, 0)
+    expect(chips).toHaveLength(expected)
+
+    // Identity by text, never position or colour: every chip names the
+    // second it points at and what was happening there.
+    for (const flag of FLAGS) {
+      for (const span of flag.evidence) {
+        const chip = [...chips].find((node) =>
+          node.textContent?.includes(span.start_utc),
+        )
+        expect(chip).toBeTruthy()
+        expect(chip!.textContent).toContain(span.label)
+      }
+    }
+  })
+
+  it('says nothing at all when a flight has no flags', () => {
+    // Real data, not a stub: the thermic flight genuinely fires no rule.
+    expect(DETAIL.analysis.flags).toHaveLength(0)
+    const { container } = render(<FlightFlags flags={DETAIL.analysis.flags} />)
+    expect(container.querySelector('.flag-list')).toBeNull()
+    expect(screen.queryByText('What stood out')).toBeNull()
+  })
+
+  it('does not crash on a response that predates flags', () => {
+    // An older payload has no flags key at all, so the guard has to
+    // tolerate undefined rather than assuming an array.
+    const { container } = render(<FlightFlags flags={undefined} />)
+    expect(container.querySelector('.flag-list')).toBeNull()
+  })
+
+  it('reports the evidence count once there is more than one span', () => {
+    const many = FLAGS.find((flag) => flag.evidence.length > 1)
+    expect(many).toBeTruthy()
+    render(<FlightFlags flags={[many!]} />)
+    expect(screen.getByText(`Evidence (${many!.evidence.length})`)).toBeTruthy()
+  })
+
+  it('moves the barograph to the exact second a chip cites', async () => {
+    // The whole point of the feature, end to end through FlightDetail:
+    // hovering a chip has to drive the same cursor the barograph reads.
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('What stood out')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('.alt-line')).toBeTruthy())
+
+    const span = FLAGS[0].evidence[0]
+    const chip = [...document.querySelectorAll('.flag-chip')].find((node) =>
+      node.textContent?.includes(span.start_utc),
+    ) as HTMLElement
+    expect(chip).toBeTruthy()
+
+    expect(document.querySelector('.crosshair')).toBeNull()
+    fireEvent.pointerEnter(chip)
+    await waitFor(() => expect(document.querySelector('.crosshair')).toBeTruthy())
+
+    // Where it landed, checked against the clock rather than against the
+    // index plumbing that put it there. The chip's UTC start minus the
+    // flight's launch time is the elapsed second it should point at; the
+    // chart can only resolve to a decimated sample, so allow one step.
+    const tooltip = document.querySelector('.chart-tooltip') as HTMLElement
+    const timeRow = within(tooltip).getByText('Time').closest('div') as HTMLElement
+    const shown = elapsedSeconds(timeRow.querySelector('dd')!.textContent ?? '')
+    const wanted =
+      utcSeconds(span.start_utc) -
+      utcSeconds(SLEDDER.analysis.metrics.launch_time_utc)
+    expect(Math.abs(shown - wanted)).toBeLessThanOrEqual(SERIES_SLEDDER.decimation)
+  })
+
+  it('clears the highlight when the pointer leaves the panel', async () => {
+    render(<FlightDetail flightId={SLEDDER.id} onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByText('What stood out')).toBeTruthy())
+
+    const list = document.querySelector('.flag-list') as HTMLElement
+    fireEvent.pointerEnter(document.querySelector('.flag-chip') as HTMLElement)
+    await waitFor(() => expect(document.querySelector('.crosshair')).toBeTruthy())
+
+    fireEvent.pointerLeave(list)
+    await waitFor(() => expect(document.querySelector('.crosshair')).toBeNull())
+  })
+
+  it('counts flags in the logbook, and dashes a flight never measured', async () => {
+    const withFlags = FLIGHTS.find((f) => (f.n_flags ?? 0) > 0)
+    expect(withFlags).toBeTruthy()
+
+    // A row imported before flags existed reads NULL, which must not
+    // render as a confident zero.
+    mockApi({
+      '/api/flights': [
+        { ...FLIGHTS[0], id: 9001, n_flags: null },
+        { ...withFlags!, id: 9002 },
+      ],
+    })
+    render(<FlightList onOpen={() => {}} />)
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+
+    const table = screen.getByRole('table')
+    expect(within(table).getByRole('button', { name: /flags/i })).toBeTruthy()
+    const bodyRows = [...table.querySelectorAll('tbody tr')]
+    const flagCell = (row: Element) =>
+      [...row.querySelectorAll('td')].at(-1)!.textContent
+
+    expect(bodyRows.some((row) => flagCell(row) === '–')).toBe(true)
+    expect(
+      bodyRows.some((row) => flagCell(row) === String(withFlags!.n_flags)),
+    ).toBe(true)
   })
 })
 

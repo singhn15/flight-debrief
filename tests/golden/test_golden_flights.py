@@ -25,10 +25,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from flightdebrief.analysis import analyze
 from flightdebrief.config import Config
+from flightdebrief.geo import bearing, haversine, signed_heading_delta
 from flightdebrief.report import to_dict
 
 from ..conftest import GOLDEN_DATA, REAL_FLIGHTS, requires_real_flights
@@ -181,3 +183,182 @@ def test_every_flight_has_a_snapshot():
         f"no snapshot for {missing}. "
         "Run: uv run python scripts/freeze_golden.py --write"
     )
+
+
+# --- evidence-linked flags ---------------------------------------------
+#
+# The rest of this file checks numbers. These check a *claim*, which needs a
+# different kind of test: everything below re-derives the quantity the rule
+# asserted straight from the parsed fixes -- raw pressure altitude, raw
+# positions, haversine, bearing -- and never from `airborne_series.vario_ms`,
+# `segments.turns` or `opportunities.missed`, which are the inputs the rules
+# were built on. A test that asked the rule's own inputs whether the rule was
+# right would confirm the author's belief rather than check it, which is the
+# failure mode this project has already shipped once.
+
+
+def _airborne(analysis):
+    """The airborne window as raw arrays, for independent recomputation."""
+    fixes = analysis.airborne_fixes
+    return (
+        fixes.t_s.astype(float),
+        fixes.pressure_alt_m.astype(float),
+        fixes.lat.astype(float),
+        fixes.lon.astype(float),
+    )
+
+
+def _raw_rate(t: np.ndarray, alt: np.ndarray, a: int, b: int) -> float:
+    """End-to-end climb rate over an inclusive span, from the raw channel.
+
+    No smoothing: the detectors work on a two-stage smoothed vario, so
+    differencing the raw altitude over the cited span is a genuinely
+    separate measurement of the same thing.
+    """
+    span = max(t[b] - t[a], 1.0)
+    return float((alt[b] - alt[a]) / span)
+
+
+def _raw_degrees_turned(lat: np.ndarray, lon: np.ndarray, a: int, b: int) -> float:
+    """Total heading change over a span, from raw positions.
+
+    Independent of series.py: it takes bearings between consecutive fixes
+    directly rather than reading the heading series, and ignores the
+    stalled-fix carry-forward that series.py applies.
+    """
+    if b <= a + 1:
+        return 0.0
+    head = bearing(lat[a:b], lon[a:b], lat[a + 1 : b + 1], lon[a + 1 : b + 1])
+    return float(np.sum(signed_heading_delta(head[:-1], head[1:])))
+
+
+@pytest.mark.parametrize("flight_path", REAL_FLIGHTS, ids=lambda p: p.stem)
+def test_every_flag_carries_evidence_inside_the_flight(flight_path: Path):
+    """The one hard constraint, on real data: a flag without a usable
+    pointer is not shippable, because the reader cannot check it."""
+    analysis = analyze(flight_path, Config())
+    n = analysis.n_fixes_airborne
+    for flag in analysis.flags:
+        assert flag.evidence, f"{flag.rule} fired with no evidence"
+        assert flag.headline and flag.detail
+        for span in flag.evidence:
+            assert 0 <= span.start_idx <= span.end_idx < n, (
+                f"{flag.rule} cites [{span.start_idx}, {span.end_idx}] "
+                f"outside a {n}-fix flight"
+            )
+            assert span.label
+
+
+@pytest.mark.parametrize("flight_path", REAL_FLIGHTS, ids=lambda p: p.stem)
+def test_flag_evidence_survives_independent_recomputation(flight_path: Path):
+    """Re-derive each rule's own condition from the raw fixes.
+
+    This is the check that cannot be satisfied by the rule agreeing with
+    itself. Every quantity here comes from `airborne_fixes` and the geo
+    helpers; none of it comes from the smoothed series or the detectors the
+    rules compose. If a rule's indices are off by a window, or its wording
+    describes something other than what it measured, this is where it
+    shows.
+    """
+    config = Config()
+    analysis = analyze(flight_path, config)
+    t, alt, lat, lon = _airborne(analysis)
+    dist = haversine(lat[0], lon[0], lat, lon)
+    # The flight's mean climb rate over its whole airborne window: one
+    # subtraction and one division, so it carries none of the detectors'
+    # assumptions. Used below as the bar that cited lift has to beat.
+    flight_mean_rate = _raw_rate(t, alt, 0, len(t) - 1)
+
+    for flag in analysis.flags:
+        for span in flag.evidence:
+            a, b = span.start_idx, span.end_idx
+
+            if flag.rule == "left_launch_early":
+                assert a == 0, "the departure starts at takeoff"
+                assert dist[b] > config.near_launch_radius_m, (
+                    "the cited crossing is not outside the launch radius"
+                )
+                assert dist[b - 1] <= config.near_launch_radius_m, (
+                    "the sample before the crossing is already outside, so "
+                    "this is not the crossing"
+                )
+                assert float(t[b] - t[0]) <= config.flag_left_launch_within_s
+                gain = float(np.max(alt[: b + 1]) - alt[0])
+                assert gain <= config.flag_left_launch_min_gain_m, (
+                    f"cited a departure after a {gain:.0f} m climb"
+                )
+                assert not np.any(
+                    dist[b:] <= config.near_launch_radius_m
+                ), "the pilot came back inside the radius, so they had not left"
+
+            elif flag.rule == "turns_started_in_sink":
+                # Height really was lost across the cited span, on the raw
+                # channel rather than the smoothed one.
+                assert alt[b] < alt[a], (
+                    f"cited a turn at [{a}, {b}] that did not lose height"
+                )
+                # ...and the approach that led into it really was going
+                # down. The rule reads a smoothed vario against the
+                # flight's measured baseline; this asks the raw altitude
+                # over the same seconds whether it fell at all.
+                entry_end = int(
+                    np.searchsorted(t, t[a] + config.flag_turn_entry_window_s)
+                )
+                entry_end = min(max(entry_end, a + 1), b)
+                assert _raw_rate(t, alt, a, entry_end) < 0.0, (
+                    f"cited an approach at [{a}, {entry_end}] whose raw "
+                    "altitude did not fall"
+                )
+
+            elif flag.rule == "strong_lift_flown_through":
+                assert span.duration_s >= config.flag_strong_lift_min_duration_s
+                # "Without turning" is the flag's own wording, so it is
+                # checked against the track: bearings recomputed from raw
+                # positions, not the detector's turn-rate gate.
+                turned = abs(_raw_degrees_turned(lat, lon, a, b))
+                assert turned < 90.0, (
+                    f"cited {turned:.0f} deg of turning in lift the flag "
+                    "says was flown straight through"
+                )
+                # The air really was better than this flight's average. Not
+                # the baseline the detector used -- a separate, cruder
+                # number that the detector plays no part in.
+                assert _raw_rate(t, alt, a, b) > flight_mean_rate, (
+                    "cited lift no better than the flight's mean climb rate"
+                )
+
+            else:
+                pytest.fail(f"unchecked flag rule {flag.rule!r}")
+
+
+def test_flags_discriminate_between_flights():
+    """A flag that fires on every flight is a label, not an observation.
+
+    This is the acceptance test for every threshold in config.py's flags
+    block: it fails if a rule becomes universal, if a rule stops firing
+    altogether, or if the set collapses to one flag per flight. The measured
+    rates are recorded beside each threshold; this guards the property those
+    numbers were chosen for, without freezing the numbers themselves.
+    """
+    per_rule: dict[str, int] = {}
+    counts: list[int] = []
+    for path in REAL_FLIGHTS:
+        flags = analyze(path, Config()).flags
+        counts.append(len(flags))
+        for flag in flags:
+            per_rule[flag.rule] = per_rule.get(flag.rule, 0) + 1
+
+    n = len(REAL_FLIGHTS)
+    assert per_rule, "no rule fires on any flight; the feature is inert"
+    for rule, fired in per_rule.items():
+        assert fired < n, f"{rule} fires on every flight, so it says nothing"
+    assert min(counts) == 0, (
+        "every flight has at least one flag; nothing is distinguished"
+    )
+    assert max(counts) >= 2, "no flight accumulates more than one observation"
+    # Each rule fires at most once per flight, by construction -- the rules
+    # return a single Flag or None -- so a duplicate rule id would mean
+    # compute_flags had started emitting the same observation twice.
+    for path in REAL_FLIGHTS:
+        rules = [flag.rule for flag in analyze(path, Config()).flags]
+        assert len(rules) == len(set(rules)), f"{path.name} has duplicate rules"

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
 
 import pytest
 
@@ -35,6 +36,72 @@ def test_connect_creates_the_schema(tmp_path):
     assert "schema_version" in tables
     version = conn.execute("SELECT version FROM schema_version").fetchone()["version"]
     assert version == store.SCHEMA_VERSION
+
+
+def test_an_older_database_is_migrated_rather_than_rebuilt(tmp_path):
+    """A logbook from a previous release has to keep its rows.
+
+    Built here by taking the current schema and removing the column the
+    latest migration adds, which is the only way to get a genuine
+    pre-migration database once SCHEMA has moved on. The row written before
+    the migration must survive it, and must read NULL for the new column --
+    "not measured", which is not the same as zero. That distinction is why
+    the migration does not try to backfill: a flight imported before flags
+    existed has no flags in its stored JSON either, so a backfill would
+    write 0 and the UI would show a confident "no flags" for a flight
+    nothing ever looked at.
+    """
+    db = tmp_path / "old.db"
+    legacy = store.SCHEMA.replace("    n_flags                 INTEGER,\n", "")
+    assert legacy != store.SCHEMA, (
+        "n_flags is no longer the newest column, so this no longer builds a "
+        "pre-migration database"
+    )
+
+    conn = sqlite3.connect(db)
+    conn.executescript(legacy)
+    conn.execute("INSERT INTO schema_version (version) VALUES (2)")
+    conn.execute(
+        "INSERT INTO flights (content_hash, source_path, source_file, "
+        "imported_at, analysis_json) VALUES ('abc', '/p.igc', 'p.igc', 'now', '{}')"
+    )
+    conn.commit()
+    conn.close()
+
+    migrated = store.connect(db)
+    version = migrated.execute(
+        "SELECT version FROM schema_version"
+    ).fetchone()[0]
+    assert version == store.SCHEMA_VERSION
+
+    row = migrated.execute(
+        "SELECT source_file, n_flags FROM flights"
+    ).fetchone()
+    assert row["source_file"] == "p.igc", "the existing row was lost"
+    assert row["n_flags"] is None
+    migrated.close()
+
+
+def test_flag_count_is_stored_alongside_the_warning_count(conn, sample_flight):
+    """The flight list reads counts as columns, not out of the JSON blob.
+
+    Checked against the analysis rather than against a frozen number, so
+    this follows a threshold change instead of breaking on one.
+    """
+    from flightdebrief.analysis import analyze
+
+    flight_id = store.import_flight(sample_flight, conn).flight_id
+    expected = len(analyze(sample_flight, Config()).flags)
+
+    summary = store.list_flights(conn)[0]
+    assert summary["n_flags"] == expected
+
+    record = store.get_flight(conn, flight_id)
+    assert len(record["analysis"]["flags"]) == expected
+    # The column is a count; the evidence pointers only exist in the JSON,
+    # which is what the detail page reads.
+    for flag in record["analysis"]["flags"]:
+        assert flag["evidence"], f"{flag['rule']} stored without evidence"
 
 
 def test_connect_creates_parent_directories(tmp_path):

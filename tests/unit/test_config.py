@@ -49,6 +49,43 @@ def test_the_two_turn_rate_thresholds_are_deliberately_different():
     assert config.baseline_straight_turn_rate_deg_s > config.turn_rate_threshold_deg_s
 
 
+def test_flag_thresholds_sit_above_the_detectors_they_compose():
+    """The flag rules raise bars the detectors already set, so each one has
+    to be strictly stricter than what it filters.
+
+    If `flag_strong_lift_ms` ever dropped to the opportunity detector's own
+    margin the rule would simply restate every missed encounter, which
+    measured out at 26 of 28 flights -- a label rather than an observation.
+    Same for the duration. These are the relationships, not the numbers:
+    the numbers and their measured firing rates are documented in
+    config.py.
+    """
+    config = Config()
+    assert config.flag_strong_lift_ms > config.missed_lift_margin_ms
+    assert (
+        config.flag_strong_lift_min_duration_s > config.missed_lift_min_duration_s
+    )
+    # The turn-entry window looks at the air over the same span the
+    # turn-rate detector smooths over, so the pilot's decision is judged
+    # against what they could actually have been reading.
+    assert config.flag_turn_entry_window_s == config.turn_rate_window_s
+    # One search turn is not a habit, so the repetition rule needs more
+    # than one hit before it claims one.
+    assert config.flag_turns_in_sink_min_count >= 2
+    assert 0.0 < config.flag_turns_in_sink_min_share < 1.0
+
+
+def test_the_launch_window_matches_the_metric_that_reports_it():
+    """Three minutes is not a free parameter.
+
+    metrics.alt_above_launch_at_3min_m already reports height at three
+    minutes. A flag using a different window would put two figures on the
+    same page describing different things, which is how a logbook starts
+    disagreeing with itself.
+    """
+    assert Config().flag_left_launch_within_s == 180.0
+
+
 def test_nepal_time_offset():
     assert Config().local_utc_offset_hours == 5.75
 

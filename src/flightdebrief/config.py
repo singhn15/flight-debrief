@@ -64,6 +64,66 @@ class Config:
     # air -- repeated hits on one patch are the signal worth acting on.
     repeat_encounter_radius_m: float = 300.0
 
+    # --- evidence-linked flags (flags.py) ---
+    # These are the only thresholds here that were not inherited from a
+    # prototype: flags are new, so every number below was chosen by
+    # measuring firing rates across the 28 real logs in raw-igc/ and the
+    # measured rate is recorded beside it. A flag that fires on every flight
+    # is a label rather than an observation, so the rate IS the acceptance
+    # test for the threshold.
+    #
+    # "Left the launch area" window. Three minutes is not a free parameter
+    # chosen to make the rate look good: it is the window
+    # metrics.alt_above_launch_at_3min_m already reports, and inventing a
+    # different one here would leave two figures on the same page describing
+    # different things. Fires on 17 of 28 flights (61%) -- high, and that is
+    # the honest answer for this site rather than a tuning failure. Most
+    # flights from Sarangkot do commit to the glide across the valley
+    # early; the 39% that do not are the days the launch thermal worked.
+    flag_left_launch_within_s: float = 180.0
+    # ...and had not climbed above launch by more than this before going.
+    # On this logbook the condition is redundant -- every flight that left
+    # inside three minutes had also never been more than 21 m up -- so it
+    # costs nothing in firing rate. It is kept because it is what makes the
+    # claim defensible: the flag is about committing to a glide before
+    # working the launch area, not about leaving, and a pilot who climbs
+    # out and then heads off must not see it. One deck of height above
+    # launch, roughly, so a single surge off the ramp does not clear it.
+    flag_left_launch_min_gain_m: float = 25.0
+    # "Started a turn in sink": how far back from the turn's start to look,
+    # matching config.turn_rate_window_s so the air the pilot was reacting
+    # to covers the same span the turn-rate detector smooths over.
+    flag_turn_entry_window_s: float = 6.0
+    # How much worse than neutral glide that approach has to be. Deliberately
+    # the same magnitude as lift_segment_vario_threshold_ms: the band inside
+    # +/- 0.3 m/s is the flight's own noise floor, and a turn entered there
+    # was entered on nothing readable, not on sink.
+    flag_turn_entry_sink_ms: float = 0.3
+    # Both gates have to clear. The count stops one search turn reading as a
+    # habit -- the claim this rule makes is repetition. The share stops a
+    # long flight being flagged for being long: a raw count rises with turn
+    # count regardless of how well the flight was flown, the same trap
+    # store.py's TREND_METRICS comment records for n_missed. One turn in
+    # five is a bar a pilot can hold in their head.
+    #
+    # The share distribution across these 28 flights has no natural gap
+    # (0.00 to 0.30, densely filled), so 0.20 is a judgement rather than a
+    # discovered boundary. 5 of 28 flights (18%) clear both gates, which is
+    # the check that the judgement is informative. The 96-minute flight
+    # sits at 0.19, just under -- that is the bar doing its work, not a
+    # miss.
+    flag_turns_in_sink_min_count: int = 3
+    flag_turns_in_sink_min_share: float = 0.20
+    # "Flew through strong lift." missed_lift_margin_ms (0.6 m/s over 6 s)
+    # is the right gate for counting every encounter the flight touched,
+    # which is what the conversion rate needs; it is far too low to make a
+    # claim about, clearing on 26 of 28 flights. 1.5 m/s is 2.5x that, and
+    # 10 s is long enough that the air was a feature rather than a bump:
+    # 6 of 28 flights (21%). At 1.2 m/s it would be 12 of 28, which reads
+    # as a running commentary rather than a finding.
+    flag_strong_lift_ms: float = 1.5
+    flag_strong_lift_min_duration_s: float = 10.0
+
     # --- wind estimate (wind.py) ---
     wind_grid_search_range_ms: float = 8.0
     wind_grid_search_step_ms: float = 0.1

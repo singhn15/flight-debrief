@@ -6,6 +6,64 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "20% of this flight's turns began after 6 s of air sinking faster than its own neutral glide, and then lost height -- 84 m between them. One of those is a search: a pilot has to turn to find out whether anything is there. 5 is a pattern, and the bank costs sink every time. Each entry is cited below, worst first.",
+      "evidence": [
+        {
+          "duration_s": 21.0,
+          "end_idx": 1304,
+          "label": "entered at -0.9 m/s air, -18 m",
+          "start_idx": 1288,
+          "start_utc": "07:25:25"
+        },
+        {
+          "duration_s": 20.0,
+          "end_idx": 1325,
+          "label": "entered at -0.8 m/s air, -16 m",
+          "start_idx": 1312,
+          "start_utc": "07:26:00"
+        },
+        {
+          "duration_s": 19.0,
+          "end_idx": 1158,
+          "label": "entered at -0.7 m/s air, -18 m",
+          "start_idx": 1139,
+          "start_utc": "07:22:18"
+        },
+        {
+          "duration_s": 18.0,
+          "end_idx": 1313,
+          "label": "entered at -0.6 m/s air, -13 m",
+          "start_idx": 1303,
+          "start_utc": "07:25:44"
+        },
+        {
+          "duration_s": 19.0,
+          "end_idx": 1142,
+          "label": "entered at -0.6 m/s air, -19 m",
+          "start_idx": 1125,
+          "start_utc": "07:22:02"
+        }
+      ],
+      "headline": "5 of 25 turns were started in sinking air",
+      "rule": "turns_started_in_sink"
+    },
+    {
+      "detail": "One encounter, with air rising at least 1.5 m/s relative to this flight's neutral glide for at least 10 s, crossed without turning -- the strongest at +3.0 m/s peak over 11 s. Turning costs sink and a brush of lift may have been a bubble that would not have sustained, so this is not automatically a mistake. At this strength and this duration it was worth one circle to find out.",
+      "evidence": [
+        {
+          "duration_s": 11.0,
+          "end_idx": 428,
+          "label": "+2.1 m/s air for 11 s",
+          "start_idx": 419,
+          "start_utc": "07:06:58"
+        }
+      ],
+      "headline": "Flew straight through 1 patch of strong lift",
+      "rule": "strong_lift_flown_through"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": true,
   "metrics": {

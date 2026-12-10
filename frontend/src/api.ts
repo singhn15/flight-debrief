@@ -45,6 +45,10 @@ export interface FlightSummary {
   wind_confidence: string | null
   has_barometer: number | null
   n_warnings: number | null
+  /** How many evidence-linked flags fired. Null for a flight imported
+   *  before flags existed — "not measured", which is not the same as zero,
+   *  so the list shows a dash rather than a 0. */
+  n_flags: number | null
   imported_at: string
 }
 
@@ -200,6 +204,36 @@ export interface Opportunities {
   repeat_patches: LiftOpportunity[][]
 }
 
+/** One stretch of flight that triggered a flag.
+ *
+ * `start_idx` / `end_idx` are inclusive indices into the airborne series —
+ * the same index space turns and lift encounters use, so `FlightSeries`'s
+ * `source_index` maps them onto the decimated chart samples with the
+ * mechanism the barograph already has.
+ */
+export interface FlagEvidence {
+  start_idx: number
+  end_idx: number
+  start_utc: string
+  duration_s: number
+  label: string
+}
+
+/** A rule-based observation that cites the seconds that triggered it.
+ *
+ * `evidence` is never empty: the backend drops a flag whose rule produced
+ * no pointer, because an unlinked claim is exactly what this feature exists
+ * to avoid. `detail` carries what the claim does and does not mean, so it
+ * is shown rather than tucked behind a tooltip.
+ */
+export interface Flag {
+  /** Stable rule id, e.g. 'left_launch_early'. */
+  rule: string
+  headline: string
+  detail: string
+  evidence: FlagEvidence[]
+}
+
 export interface WindEstimate {
   /** Headline figures, from circle drift where there were circles. */
   speed_kmh: number | null
@@ -245,6 +279,9 @@ export interface Analysis {
   opportunities: Opportunities
   wind: WindEstimate
   terrain: TerrainSummary
+  /** Absent on a response captured before flags existed, so callers have
+   *  to tolerate undefined rather than assuming an array. */
+  flags?: Flag[]
 }
 
 /** Height above the ground, from an elevation model.

@@ -6,6 +6,36 @@
     "GSP",
     "HDT"
   ],
+  "flags": [
+    {
+      "detail": "You were more than 600 m from launch 77 s after takeoff and did not return, never having got above launch height before going (-55 m at the crossing). That is a committed glide out rather than a mistake -- on a day with nothing working at launch it is the right call. The claim is only that the decision was made early, with the seconds attached so you can see what the air was doing at the time.",
+      "evidence": [
+        {
+          "duration_s": 77.0,
+          "end_idx": 76,
+          "label": "takeoff to 600 m out, -55 m",
+          "start_idx": 0,
+          "start_utc": "05:16:42"
+        }
+      ],
+      "headline": "Left the launch area 1.3 min after takeoff",
+      "rule": "left_launch_early"
+    },
+    {
+      "detail": "One encounter, with air rising at least 1.5 m/s relative to this flight's neutral glide for at least 10 s, crossed without turning -- the strongest at +2.3 m/s peak over 10 s. Turning costs sink and a brush of lift may have been a bubble that would not have sustained, so this is not automatically a mistake. At this strength and this duration it was worth one circle to find out.",
+      "evidence": [
+        {
+          "duration_s": 10.0,
+          "end_idx": 647,
+          "label": "+2.0 m/s air for 10 s",
+          "start_idx": 637,
+          "start_utc": "05:27:24"
+        }
+      ],
+      "headline": "Flew straight through 1 patch of strong lift",
+      "rule": "strong_lift_flown_through"
+    }
+  ],
   "glider": "Ozone/Geo 6",
   "has_barometer": false,
   "metrics": {
