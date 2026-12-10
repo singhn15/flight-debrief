@@ -231,6 +231,52 @@ class Config:
     # 'good' also wants more than one circle, so that the circles can be
     # checked against each other rather than trusted one at a time.
     wind_fit_good_min_circles: int = 3
+    # --- calm-air polar (polar.py) ---
+    # The wing's all-up takeoff weight: pilot, wing, harness, reserve,
+    # clothing and everything carried. DECLARED BY THE PILOT, not measured
+    # from anything in the log -- no IGC field carries it. It is here rather
+    # than hardcoded because sink scales as sqrt(wing loading), so every
+    # polar figure is meaningless without the weight it was flown at, and
+    # because the only way to use a measured point at a different load is to
+    # know the load it came from.
+    all_up_weight_kg: float = 100.0
+    # Wing area, if the pilot supplies it. Normally unknown: the IGC header
+    # records "Ozone/Geo 6" with no size, and the Geo 6 ships in several
+    # sizes with different areas. Left None rather than guessed -- it is
+    # only needed to express loading in kg/m2, and the re-weighting formula
+    # does not need it at all because the area cancels out of a ratio of two
+    # loadings for the same wing.
+    wing_area_m2: float | None = None
+    # Calm-air gates. The vario IQR is the headline discriminator because
+    # convection is lumpy whatever its mean: across the 28 flights here the
+    # thermic days run 0.91-1.57 m/s and the four calm ones 0.43-0.74, so
+    # 0.80 sits in the gap rather than being fitted to either side.
+    polar_calm_max_vario_iqr_ms: float = 0.80
+    # Lift averaged over this long could have been a climb rather than a
+    # bump, so nothing anywhere in the flight may exceed the threshold over
+    # this window. The threshold itself is deliberately the same
+    # lift_segment_vario_threshold_ms the rest of the package uses -- this is
+    # the same question ("is that lift?"), so a second number for it would
+    # be a second place for the answer to drift.
+    polar_calm_lift_window_s: float = 30.0
+    polar_calm_max_sustained_lift_ms: float = 0.30
+    # Height won back as a share of height lost. The crudest gate and the
+    # one closest to what the pilot felt; a genuinely calm sledder reads
+    # about 1%.
+    polar_calm_max_height_regain_pct: float = 5.0
+    # A turn must cover a whole circle before its ground-velocity scatter
+    # constrains the wind in both axes. Partial arcs fit a circle just as
+    # neatly while leaving the centre free to slide along the arc, which is
+    # a confident-looking answer that is wrong in one direction.
+    polar_circle_min_deg: float = 360.0
+    # Glide-segment gates. The altitude residual is the steadiness test: 1 m
+    # altitude quantisation alone contributes about 0.3 m RMS and the
+    # observed floor on calm segments is 0.55-0.67 m, so 1.5 m is roughly
+    # 2.5x the noise floor -- above that, the air is moving on the segment's
+    # own timescale and the fitted slope is not a steady-state sink.
+    polar_glide_min_duration_s: float = 20.0
+    polar_glide_max_alt_residual_m: float = 1.5
+    polar_glide_max_speed_sd_kmh: float = 6.0
 
     # --- terrain (terrain.py) ---
     # Both ends of a flight are excluded from the minimum-height-above-

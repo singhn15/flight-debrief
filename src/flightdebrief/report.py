@@ -37,6 +37,18 @@ def _clean(value: Any) -> Any:
     return value
 
 
+def clean_json(value: Any) -> Any:
+    """`_clean` under a public name, for callers serialising a dataclass that
+    is not an Analysis.
+
+    The pooled polar needs the same NaN-to-null rule: a value that could not
+    be computed has to arrive as null, not as a NaN literal that no JSON
+    parser accepts. One definition of that rule rather than two is the whole
+    point of exporting it.
+    """
+    return _clean(value)
+
+
 def to_dict(analysis: Analysis) -> dict:
     """JSON-serializable view of an Analysis.
 

@@ -1033,6 +1033,44 @@
       }
     ]
   },
+  "polar": {
+    "at_weight_kg": 100.0,
+    "calm": {
+      "best_lift_at_utc": "07:00:07",
+      "best_lift_window_s": 30.0,
+      "best_sustained_lift_ms": 1.3105,
+      "climb_time_share_pct": 19.293,
+      "height_regain_pct": 33.2584,
+      "is_calm": false,
+      "n_thermals": 4,
+      "reasons": [
+        "the vario was too spread out (1.51 m/s between the quartiles, bar is 0.80) -- that scatter is convection, and it swamps the wing's own sink",
+        "there was real lift in the air (+1.31 m/s averaged over 30 s at 07:00:07), whether or not it was worked",
+        "33% of the height lost was won back again, so the air was lifting somewhere",
+        "4 thermal(s) were detected on this flight"
+      ],
+      "vario_iqr_ms": 1.5143
+    },
+    "notes": [
+      "The air was not still on this flight, so none of it is on the polar."
+    ],
+    "point": null,
+    "segments": [],
+    "slope": null,
+    "slope_refused_because": null,
+    "speed_spread_from_wind_kmh": null,
+    "speed_spread_kmh": null,
+    "wind": {
+      "conditioning": 7.2162,
+      "from_deg": 187.0089,
+      "n_circles": 6,
+      "residual_ms": 1.001,
+      "speed_kmh": 9.0711,
+      "speed_stderr_kmh": 0.4936,
+      "turn_airspeed_kmh": 34.5487
+    },
+    "wing_loading_kg_m2": null
+  },
   "recorder": "Gaggle Flight Recorder",
   "segments": {
     "best_thermal": {

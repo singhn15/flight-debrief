@@ -475,6 +475,68 @@ export interface Heatmap {
   } | null
 }
 
+/** Sink against airspeed, from flights flown in still air.
+ *
+ * Nullable in more places than most of this file, and deliberately. A flight
+ * with no complete 360 in it measures sink but cannot measure airspeed, so
+ * `airspeed_kmh` is null rather than quietly holding a ground speed; a
+ * single glide at one trim setting has no slope, so `slope` is null and
+ * `slope_refused_because` says why. Each null is a thing the data could not
+ * establish, and the view has to render that rather than a zero.
+ */
+export interface PolarPoint {
+  airspeed_kmh: number | null
+  airspeed_stderr_kmh: number | null
+  sink_ms: number
+  /** Statistical only. The airmass systematic on the pooled result is the
+   *  larger term by several times, and both belong on screen. */
+  sink_stderr_ms: number
+  glide_ratio: number | null
+  n_segments: number
+  total_duration_s: number
+  mean_alt_m: number
+  airspeed_sea_level_kmh: number | null
+  sink_sea_level_ms: number
+  /** Pilot-declared, never measured from the log. Shown wherever the point
+   *  is, because a sink rate read at the wrong load is just wrong. */
+  at_weight_kg: number
+}
+
+export interface PolarFlight {
+  flight_id: number
+  source_file: string
+  flight_date: string | null
+  launch_time_local: string | null
+  airtime_s: number
+  is_calm: boolean
+  vario_iqr_ms: number
+  best_sustained_lift_ms: number
+  n_thermals: number
+  /** Empty when calm; otherwise what disqualified the day. */
+  reasons: string[]
+  point: PolarPoint | null
+  wind_kmh: number | null
+  n_circles: number
+  n_segments: number
+}
+
+export interface Polar {
+  flights: PolarFlight[]
+  n_flights: number
+  n_calm: number
+  points: PolarPoint[]
+  best_point: PolarPoint | null
+  best_point_file: string | null
+  sink_range_ms: [number, number] | null
+  airmass_systematic_ms: number | null
+  at_weight_kg: number
+  wing_loading_kg_m2: number | null
+  /** What a flight would have to look like to produce a point. Shown when
+   *  there are none, instead of an empty chart. */
+  required: string
+  warnings: string[]
+}
+
 export interface ImportResult {
   imported: { id: number; file: string; created: boolean }[]
   failed: { file: string; error: string }[]
@@ -531,6 +593,7 @@ export const api = {
     request<Heatmap>(
       `/heatmap?cell_m=${cellM}&min_flights=${minFlights}&band=${band}`,
     ),
+  polar: () => request<Polar>('/polar'),
   importFlights: (path?: string) =>
     request<ImportResult>(
       `/import${path ? `?path=${encodeURIComponent(path)}` : ''}`,

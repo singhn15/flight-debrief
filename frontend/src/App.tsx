@@ -1,13 +1,14 @@
-/** App shell: hash routing, theme toggle, and the three views.
+/** App shell: hash routing, theme toggle, and the views.
  *
- * Hash routing rather than a router dependency — three routes don't justify
- * one, and it survives being served from any path.
+ * Hash routing rather than a router dependency — a handful of routes don't
+ * justify one, and it survives being served from any path.
  */
 import { useEffect, useState } from 'react'
 import { FlightList } from './pages/FlightList'
 import { FlightDetail } from './pages/FlightDetail'
 import { Trends } from './pages/Trends'
 import { LiftMap } from './pages/LiftMap'
+import { Polar } from './pages/Polar'
 import './App.css'
 
 type Route =
@@ -15,6 +16,7 @@ type Route =
   | { view: 'flight'; id: number }
   | { view: 'trends' }
   | { view: 'liftmap' }
+  | { view: 'polar' }
 
 function parseHash(): Route {
   // Views carry their settings as a query string (#/trends?group=month),
@@ -22,6 +24,7 @@ function parseHash(): Route {
   const hash = window.location.hash.split('?')[0].replace(/^#\/?/, '')
   if (hash === 'trends') return { view: 'trends' }
   if (hash === 'lift') return { view: 'liftmap' }
+  if (hash === 'polar') return { view: 'polar' }
   const match = hash.match(/^flights\/(\d+)$/)
   if (match) return { view: 'flight', id: Number(match[1]) }
   return { view: 'flights' }
@@ -90,6 +93,12 @@ export default function App() {
           >
             Lift map
           </a>
+          <a
+            href="#/polar"
+            aria-current={route.view === 'polar' ? 'page' : undefined}
+          >
+            Polar
+          </a>
         </div>
         <div className="toggle-group theme-toggle">
           {(['system', 'light', 'dark'] as Theme[]).map((option) => (
@@ -118,6 +127,7 @@ export default function App() {
         )}
         {route.view === 'trends' && <Trends />}
         {route.view === 'liftmap' && <LiftMap />}
+        {route.view === 'polar' && <Polar />}
       </main>
 
       <footer className="footer">

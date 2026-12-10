@@ -427,3 +427,60 @@
   color: var(--text-muted);
   margin-left: auto;
 }
+
+/* --- polar ---
+ *
+ * The point marker and its error bars. A 2px surface ring on the dot keeps it
+ * readable where an error bar crosses it, and the bars are drawn in muted ink
+ * rather than in the series colour: they are the measurement's own doubt, not
+ * a second series competing for identity.
+ */
+.polar-dot {
+  fill: var(--series-1);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+
+.polar-error {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Sink known, airspeed not. Dashed and spanning the whole speed axis,
+   because that really is the extent of what the flight established. */
+.polar-unknown-speed {
+  stroke: var(--series-2);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.polar-point {
+  cursor: help;
+}
+
+/* Width and height both come from the viewBox aspect ratio. Setting a pixel
+   height alongside width:100% letterboxes the drawing instead: the default
+   preserveAspectRatio scales the content to fit the shorter axis and centres
+   it, so a wide card renders a 520px chart floating in the middle. */
+.polar-chart {
+  width: 100%;
+  height: auto;
+  max-width: 620px;
+}
+
+/* The rejection reason is a sentence, not a label. Let it wrap rather than
+   pushing the table into a horizontal scroll that hides the end of it --
+   the reason is the whole point of the row. */
+.polar-reason {
+  display: block;
+  max-width: 52ch;
+  white-space: normal;
+}
+
+.polar-prose {
+  max-width: 68ch;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+}

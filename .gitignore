@@ -12,7 +12,12 @@ docs/
 
 # The flight logs, and the pilot's own notes. Written without a trailing
 # slash on purpose: a git worktree gets its own empty tree, so working in
-# one means symlinking raw-igc back to the main checkout, and `raw-igc/`
+# one means symlinking raw-igc
+
+# Agent worktrees. Each is a checkout of this same repository, so staging
+# one embeds a git repo inside the tree and git stores a bare gitlink that
+# a clone cannot resolve.
+.claude/worktrees/ back to the main checkout, and `raw-igc/`
 # matches only a real directory -- it would leave the symlink untracked and
 # one `git add -A` away from committing an absolute path into the repo.
 raw-igc

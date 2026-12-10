@@ -334,6 +334,68 @@ def test_heatmap_on_an_empty_database(empty_client):
     assert payload["warnings"]
 
 
+# --- polar --------------------------------------------------------------
+
+
+def test_polar_reports_every_flight_including_the_rejections(client):
+    """The rejections are the evidence that the detector works, so the
+    endpoint carries them rather than returning only the qualifying days."""
+    payload = client.get("/api/polar").json()
+    assert payload["n_flights"] == len(REAL_FLIGHTS)
+    assert len(payload["flights"]) == len(REAL_FLIGHTS)
+    assert 0 < payload["n_calm"] < payload["n_flights"]
+    rejected = [f for f in payload["flights"] if not f["is_calm"]]
+    assert rejected
+    assert all(f["reasons"] for f in rejected)
+
+
+def test_polar_point_carries_its_weight_and_uncertainty(client):
+    payload = client.get("/api/polar").json()
+    point = payload["best_point"]
+    assert point is not None
+    assert point["at_weight_kg"] == payload["at_weight_kg"]
+    assert point["sink_ms"] < 0
+    assert point["sink_stderr_ms"] > 0
+    assert point["airspeed_kmh"] > 0
+    # Wing area is not in any IGC header, so loading in kg/m2 is absent
+    # rather than guessed.
+    assert payload["wing_loading_kg_m2"] is None
+
+
+def test_polar_states_the_airmass_error_it_measured(client):
+    """The dominant uncertainty, and the one a single flight cannot give."""
+    payload = client.get("/api/polar").json()
+    assert payload["airmass_systematic_ms"] > 0
+    assert payload["sink_range_ms"] is not None
+    assert payload["warnings"]
+
+
+def test_polar_payload_is_finite_json(client):
+    text = client.get("/api/polar").text
+    assert "NaN" not in text and "Infinity" not in text
+
+
+def test_polar_is_cached_between_calls(client):
+    """Pooling re-analyses every flight, so a repeat call must not redo it."""
+    import time
+
+    client.get("/api/polar")  # warm
+    start = time.perf_counter()
+    client.get("/api/polar")
+    assert time.perf_counter() - start < 1.0
+
+
+def test_polar_on_an_empty_database(empty_client):
+    """With nothing to measure, the view needs something to say -- the text
+    describing the flight that would produce a point, rather than an empty
+    chart."""
+    payload = empty_client.get("/api/polar").json()
+    assert payload["n_flights"] == 0
+    assert payload["points"] == []
+    assert payload["best_point"] is None
+    assert payload["required"]
+
+
 # --- frontend shell -----------------------------------------------------
 
 
