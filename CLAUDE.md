@@ -107,7 +107,10 @@ reach into ground time); metrics, segments, opportunities, wind, flags, polar; t
   went red when the logbook grew and was missed by running one directory); for UI changes run `shoot.sh` and
   look at the PNG; report failures and skips faithfully.
 - **Token hygiene:** do not read whole data files (goldens and fixtures are 13-35k tokens each; use grep/jq);
-  crop screenshots; name the file or function instead of exploring; use `scripts/t`, not raw test output.
+  read large files with offset/limit and do not re-read one already in context; pipe noisy shell output through
+  `head`, `tail` or `grep` (e.g. `| tail -n 50`); crop screenshots; name the file or function instead of
+  exploring; send broad searches to an Explore subagent so file contents stay out of this context; use
+  `scripts/t`, not raw test output.
 - **Shell:** `ls` is aliased to `eza` and rejects some arguments (use `find`/`command ls`); `cd` persists, so
   use absolute paths; macOS TCC can block reading `~/Desktop`.
 - **Worktrees:** each needs `ln -s <main>/raw-igc raw-igc`, `uv sync --extra web`, `npm install`, and a
