@@ -1,4 +1,4 @@
-"""Golden-file regression over every real flight in raw-igc/.
+"""Golden-file regression over the reference set of real flights in raw-igc/.
 
 These snapshots replace the stale "reference results" table from the
 original project brief, which described a flight that is not in this
@@ -33,7 +33,13 @@ from flightdebrief.config import Config
 from flightdebrief.geo import bearing, haversine, signed_heading_delta
 from flightdebrief.report import to_dict
 
-from ..conftest import GOLDEN_DATA, REAL_FLIGHTS, requires_real_flights
+from ..conftest import (
+    GOLDEN_DATA,
+    RAW_IGC,
+    REAL_FLIGHTS,
+    REFERENCE_FLIGHTS,
+    requires_real_flights,
+)
 
 # The snapshots are committed but the flight logs they came from are not
 # (raw-igc/ is gitignored), so this whole suite skips on a fresh clone.
@@ -91,7 +97,7 @@ def _compare(actual, expected, path: str, failures: list[str]) -> None:
         failures.append(f"{path}: {expected!r} -> {actual!r}")
 
 
-@pytest.mark.parametrize("flight_path", REAL_FLIGHTS, ids=lambda p: p.stem)
+@pytest.mark.parametrize("flight_path", REFERENCE_FLIGHTS, ids=lambda p: p.stem)
 def test_matches_frozen_snapshot(flight_path: Path):
     golden_path = GOLDEN_DATA / f"{flight_path.stem}.json"
     assert golden_path.exists(), (
@@ -172,16 +178,24 @@ def test_turn_accounting_is_self_consistent(flight_path: Path):
         assert s.total_loss_m <= 0
 
 
-def test_every_flight_has_a_snapshot():
-    """Guards against a golden suite that silently stops covering flights:
-    every log present must have a frozen snapshot."""
-    missing = [
-        path.name for path in REAL_FLIGHTS
-        if not (GOLDEN_DATA / f"{path.stem}.json").exists()
+def test_every_snapshot_has_its_log():
+    """Guards the reference set against shrinking silently.
+
+    A log that is deleted or renamed would otherwise just drop out of
+    `REFERENCE_FLIGHTS` -- the set is defined by which snapshots have a log
+    -- and the comparison it used to get would quietly stop happening, which
+    is the failure the old every-log-has-a-snapshot check existed to catch.
+    Flights without a snapshot are fine (they are simply not in the set);
+    a snapshot without a flight is not.
+    """
+    orphaned = [
+        snapshot.name
+        for snapshot in sorted(GOLDEN_DATA.glob("*.json"))
+        if not (RAW_IGC / f"{snapshot.stem}.igc").exists()
     ]
-    assert not missing, (
-        f"no snapshot for {missing}. "
-        "Run: uv run python scripts/freeze_golden.py --write"
+    assert not orphaned, (
+        f"snapshot(s) with no log in raw-igc/: {orphaned}. If the flight was "
+        "removed on purpose, delete its snapshot too; otherwise restore the log."
     )
 
 

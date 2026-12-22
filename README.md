@@ -480,22 +480,26 @@ It starts the server if one isn't running and shoots with headless Chrome.
 
 Three layers. Unit tests check each stage against synthetic data with known
 answers — a known climb rate, a known number of circles, an injected wind
-the fit has to recover. Golden tests freeze the full output for every real
-flight, so a change to any metric definition shows up as a diff. Frontend
+the fit has to recover. Golden tests freeze the full output for a fixed
+reference set of real flights, so a change to any metric definition shows up
+as a diff; every other real flight still runs through the property and
+consistency tests. Frontend
 tests render each view against captured real API responses, which catches
 the mismatches a type declaration cannot: a field that is actually null, an
 empty list where the UI assumed a row.
 
 `raw-igc/` (flight logs) and `docs/` are gitignored, so the golden suite
 skips on a fresh clone; the unit tests run off committed synthetic fixtures
-and still cover the logic. Drop your own `.igc` files into `raw-igc/` and
-freeze snapshots for them.
+and still cover the logic. Drop your own `.igc` files into `raw-igc/` and the
+suite covers them without a snapshot; promote one into the reference set only
+when it exercises something the set does not.
 
 Re-freezing goldens is deliberate — there's no silent snapshot update:
 
 ```bash
 uv run python scripts/freeze_golden.py          # show what would change
 uv run python scripts/freeze_golden.py --write  # commit the new values
+uv run python scripts/freeze_golden.py --add 20261211-124959  # preview promoting a flight (add --write)
 ```
 
 Synthetic fixtures (malformed records, midnight rollover, missing I record,
