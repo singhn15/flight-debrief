@@ -13,6 +13,21 @@ GOLDEN_DATA = ROOT / "tests" / "golden" / "data"
 
 REAL_FLIGHTS = sorted(RAW_IGC.glob("*.igc"))
 
+# The golden reference set: real flights that have a frozen snapshot, and the
+# only ones compared against one. It is defined by the snapshots that exist,
+# not by every log present, so dropping a new flight into raw-igc/ costs
+# nothing -- it is covered by every property and consistency test that runs
+# over REAL_FLIGHTS, and joins the reference set only when someone promotes
+# it on purpose (`scripts/freeze_golden.py --add`).
+#
+# The reason for the split: a snapshot's job is to notice a metric definition
+# changing on flights whose numbers were already reviewed. Freezing every new
+# flight adds little to that, costs a chore per flight, and each snapshot
+# commits that flight's lift-encounter coordinates to the repository.
+REFERENCE_FLIGHTS = [
+    path for path in REAL_FLIGHTS if (GOLDEN_DATA / f"{path.stem}.json").exists()
+]
+
 # raw-igc/ holds the pilot's own flight logs and is gitignored, so a fresh
 # clone has the golden snapshots but not the files they were generated from.
 # Skip the golden suite in that case rather than failing it -- the unit tests

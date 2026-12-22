@@ -504,40 +504,100 @@ def test_every_banded_cell_reports_a_height_inside_its_band(real_bands):
 # --- the clearance floor against the real logbook -----------------------
 
 
-def test_the_floor_removes_the_ground_run_and_the_flare(real_logbook):
-    """The square over the landing field was reading as the best lift on
-    the map. It was the flare: every flight's last seconds sit in that
-    square with the vario swinging positive as the wing is braked. With
-    the floor applied the same square reads as sink, which is what a
-    pilot arriving there actually finds.
+# The two places this pilot lands. Pinned by coordinates because "where the
+# flights landed" is not a thing that can be computed by averaging: the
+# landings fall in two fields about 2 km apart, and an earlier version of
+# this test took the median of every flight's last fix. That point is not in
+# either field. With 28 flights it happened to fall near the lakeside one and
+# the test passed; once five more flights (all landing in the west field)
+# were added it fell between them and failed, although nothing about the
+# feature had changed. A median of scattered points is a fact about the
+# sample, not about the site.
+LAKESIDE_LANDING = (28.22689, 83.93408)
+WEST_LANDING = (28.23405, 83.90567)
 
-    This is the check that was worth writing -- the direction of the
-    change was not predictable from the code, and a square flipping from
-    +0.6 to -0.7 is not a rounding difference.
+
+def _cell_at(result, lat_lon, within_m=100.0):
+    """The map square at a known place, or a failure if there is none.
+
+    Not simply the nearest square: when a square drops off the map (below the
+    confidence bar after the floor is applied) the nearest one is a
+    *neighbour*, and quietly reporting the neighbour's lift as the answer is
+    how a test ends up checking the wrong place and passing.
     """
+    cell = min(
+        result.cells, key=lambda c: haversine(c.lat, c.lon, *lat_lon)
+    )
+    gap = float(haversine(cell.lat, cell.lon, *lat_lon))
+    assert gap < within_m, (
+        f"no square within {within_m:.0f} m of {lat_lon}; the nearest is "
+        f"{gap:.0f} m away, so this would be reporting a neighbour"
+    )
+    return cell
+
+
+def _before_and_after_the_floor(real_logbook):
     conn, pooled = real_logbook
     no_floor = replace(Config(), lift_map_min_agl_m=-10_000.0)
     before = heatmap.compute_heatmap(conn, no_floor, samples=pooled)
     after = heatmap.compute_heatmap(conn, Config(), samples=pooled)
+    return before, after
 
-    # The landing field, taken from the data rather than hardcoded: the
-    # last fix of every flight, which is where each one came down.
-    ends = [
-        np.flatnonzero(pooled.flight_index == f)[-1]
-        for f in np.unique(pooled.flight_index)
-    ]
-    landing_lat = float(np.median(pooled.lat[ends]))
-    landing_lon = float(np.median(pooled.lon[ends]))
 
-    def nearest(result):
-        return min(
-            result.cells,
-            key=lambda c: haversine(c.lat, c.lon, landing_lat, landing_lon),
-        )
+def test_the_floor_removes_the_ground_run_and_the_flare(real_logbook):
+    """The lakeside landing field was reading as the best lift on the map.
+    It was the flare: every flight's last seconds sit in that square with
+    the vario swinging positive as the wing is braked. With the floor
+    applied the same square reads as sink, which is what a pilot arriving
+    there actually finds.
 
-    assert nearest(before).mean_lift_ms > 0.2, "expected the flare to read as lift"
-    assert nearest(after).mean_lift_ms < -0.2, "the floor should expose the sink"
-    assert after.seconds_below_floor > 0
+    This is the check that was worth writing -- the direction of the
+    change was not predictable from the code, and a square flipping from
+    +0.56 to -0.70 is not a rounding difference. Measured on 10 flights,
+    and unchanged when the logbook grew from 28 flights to 33 (none of the
+    new ones landed here).
+    """
+    before, after = _before_and_after_the_floor(real_logbook)
+    b, a = _cell_at(before, LAKESIDE_LANDING), _cell_at(after, LAKESIDE_LANDING)
+
+    assert b.mean_lift_ms > 0.2, (
+        f"expected the flare to read as lift, got {b.mean_lift_ms:+.2f} m/s "
+        f"(measured +0.56 on 10 flights)"
+    )
+    assert a.mean_lift_ms < -0.2, (
+        f"the floor should expose the sink, got {a.mean_lift_ms:+.2f} m/s "
+        f"(measured -0.70)"
+    )
+    assert before.seconds_below_floor == 0 and after.seconds_below_floor > 0
+
+
+def test_the_floor_does_not_flip_the_west_landing_field(real_logbook):
+    """The flare effect is specific to a field, not a property of landing.
+
+    The west field -- where the most flights end, including every one added
+    in December -- reads slightly negative without the floor (-0.06) and
+    slightly positive with it (+0.20), the opposite of the lakeside field.
+    The honest reading is that this field's approach is not flown the way
+    the lakeside one is, so no flare spike sits in its square.
+
+    Recorded as bounds rather than a direction so that it describes what is
+    known without claiming to understand it: this field neither reads as
+    lift before the floor nor turns to sink after it. If a future logbook
+    makes this fail, that is information about the site, and the right
+    response is to look at the new flights, not to widen the bounds.
+    """
+    before, after = _before_and_after_the_floor(real_logbook)
+    b, a = _cell_at(before, WEST_LANDING), _cell_at(after, WEST_LANDING)
+
+    assert b.n_flights >= 10, "this is the most-used field; it should be well visited"
+    assert b.mean_lift_ms < 0.2, (
+        f"reads as flare-lift without the floor: {b.mean_lift_ms:+.2f} m/s "
+        f"(measured -0.06 on 19 flights)"
+    )
+    assert a.mean_lift_ms > -0.2, (
+        f"turns to sink with the floor: {a.mean_lift_ms:+.2f} m/s "
+        f"(measured +0.20)"
+    )
 
 
 def test_the_floor_lifts_the_square_over_launch(real_logbook):

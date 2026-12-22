@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run the test suites and print only what a reader needs.
+#
+#   scripts/t                       both suites
+#   scripts/t py [pytest args]      Python only, e.g. scripts/t py tests/unit/test_wind.py -k circle
+#   scripts/t js                    frontend only
+#
+# A passing run is one line per suite. A failing one lists the failing test
+# ids and the first assertion lines, and says where the full log is. Raw
+# pytest output is one escape-coded character per test plus progress lines,
+# which an agent re-reads on every run and never needs; run pytest directly
+# when you want the full trace.
+#
+# Exits non-zero if any suite failed, so it composes with && and with hooks.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+export NO_COLOR=1
+# Never download an elevation tile mid-run. `import` is the only step that
+# should reach the network, and tests that go through it would otherwise
+# fetch on a cold cache. A warm cache is still read normally.
+export FLIGHTDEBRIEF_TERRAIN_OFFLINE=1
+
+status=0
+
+report() {  # name, log, exit-code, pass-pattern, failing-ids-pattern, detail-pattern
+  if [ "$3" -eq 0 ]; then
+    echo "$1: $(grep -E "$4" "$2" | sed 's/^ *//' | tr '\n' ' ')"
+  else
+    status=1
+    echo "$1: FAILED"
+    # Test ids first, so each assertion line below can be matched to one.
+    grep -E "$5" "$2" | head -n 15 | cut -c1-200
+    # Long lines are capped: a failing assertion on a dataclass prints its
+    # whole repr on one line, and that single line is the biggest thing here.
+    grep -E "$6" "$2" | head -n 25 | cut -c1-200
+    echo "(full log: $2)"
+  fi
+}
+
+run_py() {
+  local log; log=$(mktemp -t t-py.XXXXXX)
+  uv run pytest -q --color=no --no-header --tb=short -rfE "$@" >"$log" 2>&1
+  report py "$log" $? ' passed| failed| skipped| error' '^(FAILED|ERROR) ' '^E  '
+}
+
+run_js() {
+  local log; log=$(mktemp -t t-js.XXXXXX)
+  (cd frontend && npm test -- --run --reporter=dot) >"$log" 2>&1
+  report js "$log" $? '^ *(Test Files|Tests) ' '^ *FAIL ' 'Error|expected'
+}
+
+case "${1:-all}" in
+  py)  shift; run_py "$@" ;;
+  js)  run_js ;;
+  all) run_py; run_js ;;
+  *)   echo "usage: scripts/t [py [pytest args]|js]" >&2; exit 2 ;;
+esac
+exit $status
