@@ -517,13 +517,24 @@ LAKESIDE_LANDING = (28.22689, 83.93408)
 WEST_LANDING = (28.23405, 83.90567)
 
 
-def _cell_at(result, lat_lon, within_m=100.0):
+def _cell_at(result, lat_lon, within_m=130.0):
     """The map square at a known place, or a failure if there is none.
 
     Not simply the nearest square: when a square drops off the map (below the
     confidence bar after the floor is applied) the nearest one is a
     *neighbour*, and quietly reporting the neighbour's lift as the answer is
     how a test ends up checking the wrong place and passing.
+
+    `within_m` is the distance from a cell's CENTRE (c.lat/c.lon) to the pinned
+    point, so it has to clear two scales at a 150 m cell size. A point sitting
+    in its own correct cell can be up to sqrt(75^2 + 75^2) ~= 106 m from that
+    centre (the corner), so 100 was too tight: the pool's grid origin is
+    min(lat)/min(lon) of every flight, so each added flight shifts the lattice
+    under these fixed landing coords and drifts the point toward a corner --
+    exactly the logbook-growth fragility this test was meant to kill. A genuine
+    neighbour is an *adjacent* cell, one 150 m pitch away. 130 sits clear of
+    both: above the 106 m own-cell corner, below the 150 m neighbour. Do not
+    lower it back to 100.
     """
     cell = min(
         result.cells, key=lambda c: haversine(c.lat, c.lon, *lat_lon)
